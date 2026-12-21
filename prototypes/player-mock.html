@@ -93,15 +93,16 @@ body.full #exitFull{display:block}body.full .proto-picker{top:4px}
 <nav class="proto-picker" aria-label="Prototype variants" data-position="top">
   <span class="proto-picker-highlight" aria-hidden="true"></span>
   <button class="proto-picker-item" data-active aria-current="true">Current</button>
-  <button class="proto-picker-item">Quiet</button>
   <button class="proto-picker-item">Cinema</button>
-  <button class="proto-picker-item">Dock</button>
+  <button class="proto-picker-item">Marquee</button>
+  <button class="proto-picker-item">Split</button>
+  <button class="proto-picker-item">Outline</button>
 </nav>
 
 <header>
-  <b>Prototype</b>
-  <h1>Player controls, four ways</h1>
-  <p>Current is today's PlayerScreen. Flip variants with the bar at the top or keys 1–4, tap the screen to show or hide controls, and drag the seekbar. Sliders change every variant live.</p>
+  <b>Prototype, round 2</b>
+  <h1>Player controls, round 2: Cinema</h1>
+  <p>Current is today's PlayerScreen. Cinema won round 1; the next three riff on it. Flip variants with the bar at the top or keys 1–5, tap the screen to show or hide controls, and drag the seekbar. Sliders change every variant live.</p>
 </header>
 
 <main>
@@ -125,7 +126,7 @@ body.full #exitFull{display:block}body.full .proto-picker{top:4px}
     <h2>Export</h2>
     <div class="acts"><button id="copy">Copy values</button><button class="sec" id="reset">Reset look</button></div>
     <pre id="json"></pre>
-    <p class="note">Values with a Settings key map straight to the app's settings; the rest are constants in PlayerScreen.kt. The mock draws the glass the way the app does (tint, inner glow, rim), with no blur, except Dock, which adds a blur that needs Android 12+.</p>
+    <p class="note">Values with a Settings key map straight to the app's settings; the rest are constants in PlayerScreen.kt. The mock draws the glass the way the app does (tint, inner glow, rim), with no blur, and no blur.</p>
   </aside>
 </main>
 
@@ -150,12 +151,13 @@ const ACCENTS = {Indigo:'#818CF8',Cyan:'#22D3EE',Emerald:'#34D399',Amber:'#FBBF2
 const SPEEDS = [0.5,0.75,1,1.25,1.5,2];
 const TITLE = 'The Long Way North (2024)';
 const CUE = 'We keep walking until the river turns.';
-const NAMES = ['Current','Quiet','Cinema','Dock'];
+const NAMES = ['Current','Cinema','Marquee','Split','Outline'];
 const NOTES = [
   "Today's layout: glass circles, title on top, transport centred under the seekbar.",
-  'Minimal chrome: bare icons, one thin line, the picture stays almost clear.',
-  'Type first: big title and time left, one accent play button.',
-  'One surface: every control in a single floating glass bar.',
+  'Round 1 pick: big title and time left, one accent play button.',
+  'Centred and symmetric: the same type, play as a big accent disc in the middle.',
+  'Type on top: title and time move up, the bottom keeps only the line and the buttons.',
+  'Quieter accent: outlined play, the accent moves to the progress line, end time added.',
 ];
 // [key, label, settings key or where it lives, min, max, step, default]
 const SLIDERS = [
@@ -192,8 +194,8 @@ const bareBtn = (act, icon, label = act) => `<button class="hit" data-act="${act
 const speedPill = () => `<button class="hit" data-act="speed" style="width:${Math.max(48, 64*.7*S.T.cs)}px;height:48px"><span class="gl" style="width:${64*.7*S.T.cs}px;height:${48*.7*S.T.cs}px;font-size:14px;font-weight:500">${speedLabel(S.speed)}</span></button>`;
 const playIcon = n => ic(S.playing ? 'pause' : 'play', n);
 const fwdIcon = n => ic('replay', n, 'style="transform:scaleX(-1)"');
-const seekBar = (style, h = 48) => {
-  const t = S.T.seekT, c = S.T.seekColor === 'accent' ? acc() : '#fff', f = frac() * 100, dragging = drag;
+const seekBar = (style, h = 48, color) => {
+  const t = S.T.seekT, c = color || (S.T.seekColor === 'accent' ? acc() : '#fff'), f = frac() * 100, dragging = drag;
   const st = t + (dragging ? 2 : 0), r = t + (dragging ? 5 : 2);
   return `<div class="seek" data-seek style="height:${h}px;${style}"><i class="tk" style="height:${st}px"></i><i class="fl" data-fill style="left:0;width:${f}%;height:${st}px;background:${c}"></i><i class="th" data-thumb style="left:${f}%;width:${r*2}px;height:${r*2}px;background:${c}"></i>${dragging ? `<i class="lb" data-lbl style="left:${f}%">${fmt(S.pos)}</i>` : ''}</div>`;
 };
@@ -201,6 +203,15 @@ const scrims = (top, bot, topH = 30, botH = 60) => S.locked ? '' :
   `<div class="abs" style="left:0;right:0;top:0;height:${topH}%;background:linear-gradient(rgba(0,0,0,${top*S.T.scrim}),transparent)"></div>` +
   `<div class="abs" style="left:0;right:0;bottom:0;height:${botH}%;background:linear-gradient(transparent,rgba(0,0,0,${bot*S.T.scrim}))"></div>`;
 const lockedView = () => `<div class="abs bot" style="left:0;right:0;bottom:24px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="pill">Hold to unlock</span>${glassBtn('unlock', ic('lock', icz(24)), 56)}</div>`;
+
+// Shared by Cinema and its riffs.
+const leftTxt = () => { const lm = Math.round(Math.max(0, S.dur - S.pos) / 60000 / S.speed); return (lm >= 60 ? `${Math.floor(lm/60)} h ${lm%60} min left` : `${lm} min left`) + (S.speed !== 1 ? ` at ${speedLabel(S.speed)}` : ''); };
+const endsAt = () => new Date(Date.now() + Math.max(0, S.dur - S.pos) / S.speed).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+const cinemaScrim = () => S.locked ? '' : `<div class="abs" style="inset:0;background:linear-gradient(to top,rgba(0,0,0,${Math.min(1,.85*S.T.scrim)}) 0%,rgba(0,0,0,${.35*S.T.scrim}) 45%,transparent 70%)"></div>`;
+const cinemaTop = () => `<div class="abs row" style="left:0;right:0;top:0;padding:4px 8px">${glassBtn('back', ic('back', icz(24)))}<span style="flex:1"></span>${glassBtn('more', ic('more', icz(24)))}<span style="width:4px"></span>${glassBtn('engine', ic('gear', icz(24)))}</div>`;
+const speedText = () => `<button class="hit" data-act="speed" style="height:48px;padding:0 8px;font-size:14px;font-weight:500"><span class="bare">${speedLabel(S.speed)}</span></button>`;
+const accentPlay = () => `<button class="hit" data-act="play" style="height:48px"><span style="display:flex;align-items:center;gap:6px;height:${Math.max(36, 44*S.T.cs)}px;padding:0 ${18*S.T.cs}px 0 ${12*S.T.cs}px;border-radius:999px;background:${acc()};color:#0b0b10;font-weight:700;font-size:15px">${playIcon(icz(26))}${S.playing ? 'Pause' : 'Play'}</span></button>`;
+const cinemaRow = play => `<div class="row" style="margin-top:6px;gap:4px;flex-wrap:wrap">${play}${bareBtn('back10', ic('replay', icz(24)))}${bareBtn('fwd10', fwdIcon(icz(24)))}<span style="flex:1"></span>${speedText()}${bareBtn('subsToggle', ic('cc', icz(24)), 'Subtitles')}${bareBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}${bareBtn('lock', ic('unlock', icz(24)))}</div>`;
 
 // Each variant returns the controls overlay and where its menus open.
 const VARIANTS = [
@@ -220,67 +231,68 @@ const VARIANTS = [
       </div>
     </div>`) }),
 
-  // Quiet: bare icons, a thin line, light scrims.
-  () => ({ menuAt: 'top', html: scrims(.45, .55, 22, 38) + (S.locked ? lockedView() : `
-    <div class="abs row" style="left:0;right:0;top:0;padding:4px 12px 4px 4px">
-      ${bareBtn('back', ic('back', icz(24)))}
-      <span class="title" style="flex:1;font-size:${S.T.title - 2}px;opacity:.92;text-shadow:0 1px 3px rgba(0,0,0,.6)">${TITLE}</span>
-      <button class="hit" data-act="speed" style="height:48px;padding:0 10px;font-size:14px;font-weight:500"><span class="bare">${speedLabel(S.speed)}</span></button>
-      ${bareBtn('more', ic('more', icz(24)))}
-    </div>
-    <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 12px 6px">
-      ${seekBar('margin:0 8px', 28)}
-      <div class="row">
-        ${bareBtn('play', playIcon(icz(28)))}
-        <span class="t" style="margin-left:4px"><span data-pos>${fmt(S.pos)}</span><span style="opacity:.6"> / ${fmt(S.dur)}</span></span>
-        <span style="flex:1"></span>
-        ${bareBtn('subsToggle', ic('cc', icz(24)), 'Subtitles')}${bareBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}${bareBtn('lock', ic('unlock', icz(24)))}${bareBtn('engine', ic('gear', icz(24)))}
-      </div>
-    </div>`) }),
-
   // Cinema: title and time as type, one accent button, left aligned.
-  () => {
-    const left = Math.max(0, S.dur - S.pos), lm = Math.round(left / 60000);
-    const leftTxt = lm >= 60 ? `${Math.floor(lm/60)} h ${lm%60} min left` : `${lm} min left`;
-    const port = S.orient === 'port';
-    return { menuAt: 'bottom', html:
-      (S.locked ? '' : `<div class="abs" style="inset:0;background:linear-gradient(to top,rgba(0,0,0,${Math.min(1,.85*S.T.scrim)}) 0%,rgba(0,0,0,${.35*S.T.scrim}) 45%,transparent 70%)"></div>`) +
-      (S.locked ? lockedView() : `
-      <div class="abs row" style="left:0;right:0;top:0;padding:4px 8px">${glassBtn('back', ic('back', icz(24)))}<span style="flex:1"></span>${glassBtn('more', ic('more', icz(24)))}<span style="width:4px"></span>${glassBtn('engine', ic('gear', icz(24)))}</div>
+  () => ({ menuAt: 'bottom', html: cinemaScrim() + (S.locked ? lockedView() : `
+      ${cinemaTop()}
       <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 10px">
-        <div style="font-size:${Math.round(S.T.title*1.55)}px;font-weight:700;letter-spacing:-.01em;line-height:1.1;${port ? '' : 'max-width:70%'}" class="title">${TITLE}</div>
-        <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:4px">${leftTxt}${S.speed !== 1 ? ` at ${speedLabel(S.speed)}` : ''}</div>
+        <div style="font-size:${Math.round(S.T.title*1.55)}px;font-weight:700;letter-spacing:-.01em;line-height:1.1;${S.orient === 'port' ? '' : 'max-width:70%'}" class="title">${TITLE}</div>
+        <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:4px">${leftTxt()}</div>
         ${seekBar('margin-top:6px', 32)}
         <div class="row t" style="justify-content:space-between;margin-top:-6px"><span data-pos>${fmt(S.pos)}</span><span>${fmt(S.dur)}</span></div>
-        <div class="row" style="margin-top:6px;gap:4px;flex-wrap:wrap">
-          <button class="hit" data-act="play" style="height:48px"><span style="display:flex;align-items:center;gap:6px;height:${Math.max(36, 44*S.T.cs)}px;padding:0 ${18*S.T.cs}px 0 ${12*S.T.cs}px;border-radius:999px;background:${acc()};color:#0b0b10;font-weight:700;font-size:15px">${playIcon(icz(26))}${S.playing ? 'Pause' : 'Play'}</span></button>
-          ${bareBtn('back10', ic('replay', icz(24)))}${bareBtn('fwd10', fwdIcon(icz(24)))}
-          <span style="flex:1"></span>
-          <button class="hit" data-act="speed" style="height:48px;padding:0 8px;font-size:14px;font-weight:500"><span class="bare">${speedLabel(S.speed)}</span></button>
-          ${bareBtn('subsToggle', ic('cc', icz(24)), 'Subtitles')}${bareBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}${bareBtn('lock', ic('unlock', icz(24)))}
+        ${cinemaRow(accentPlay())}
+      </div>`) }),
+
+  // Marquee: Cinema's type, centred and symmetric, play as a big accent disc.
+  () => {
+    const port = S.orient === 'port', d = 60 * S.T.cs;
+    const sideL = bareBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24))) + bareBtn('subsToggle', ic('cc', icz(24)), 'Subtitles');
+    const sideR = speedText() + bareBtn('lock', ic('unlock', icz(24)));
+    return { menuAt: 'bottom', html: cinemaScrim() + (S.locked ? lockedView() : `
+      ${cinemaTop()}
+      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 8px;text-align:center">
+        <div class="title" style="font-size:${Math.round(S.T.title*1.4)}px;font-weight:700;letter-spacing:-.01em;line-height:1.1">${TITLE}</div>
+        <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:2px">${leftTxt()}</div>
+        <div class="row" style="margin-top:4px"><span class="t" data-pos>${fmt(S.pos)}</span>${seekBar('flex:1;margin:0 12px', 32)}<span class="t">${fmt(S.dur)}</span></div>
+        <div style="position:relative;display:flex;justify-content:center;align-items:center;gap:${port ? 16 : 28}px;margin-top:2px">
+          ${port ? '' : `<span class="abs row" style="left:0">${sideL}</span>`}
+          ${bareBtn('back10', ic('replay', icz(26)))}
+          <button class="hit" data-act="play" style="width:${Math.max(48,d)}px;height:${Math.max(48,d)}px"><span style="display:flex;align-items:center;justify-content:center;width:${d}px;height:${d}px;border-radius:50%;background:${acc()};color:#0b0b10">${playIcon(icz(32))}</span></button>
+          ${bareBtn('fwd10', fwdIcon(icz(26)))}
+          ${port ? '' : `<span class="abs row" style="right:0">${sideR}</span>`}
         </div>
+        ${port ? `<div class="row" style="justify-content:space-between"><span class="row">${sideL}</span><span class="row">${sideR}</span></div>` : ''}
       </div>`) };
   },
 
-  // Dock: one floating glass bar; nothing else on the picture.
-  () => {
-    const port = S.orient === 'port', b = 40 * S.T.cs;
-    const dockBtn = (act, icon, label = act) => `<button class="hit" data-act="${act}" aria-label="${label}" style="width:${Math.max(40,b)}px;height:${Math.max(44,b)}px"><span class="bare" style="filter:none">${icon}</span></button>`;
-    const seekPart = `<div class="row" style="${port ? 'flex-basis:100%;order:-1;' : 'flex:1;'}padding:0 6px"><span class="t" data-pos>${fmt(S.pos)}</span>${seekBar('flex:1;margin:0 10px', 36)}<span class="t">${fmt(S.dur)}</span></div>`;
-    return { menuAt: 'bottom', html: (S.locked ? '' : `<div class="abs" style="left:0;right:0;bottom:0;height:30%;background:linear-gradient(transparent,rgba(0,0,0,${.35*S.T.scrim}))"></div>`) +
-      (S.locked ? lockedView() : `
-      <div class="abs row" style="left:0;top:0;padding:8px;gap:8px;max-width:75%">${glassBtn('back', ic('back', icz(24)))}<span class="gl title" style="height:${vis(48)}px;padding:0 16px;font-size:${S.T.title - 4}px;border-radius:999px;display:block;line-height:${vis(48)}px">${TITLE}</span></div>
-      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 12px 12px;display:flex;justify-content:center">
-        <div class="row" style="flex-wrap:wrap;width:100%;max-width:760px;padding:6px 8px;border-radius:${port ? 28 : 999}px;background:var(--gbg);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);justify-content:${port ? 'space-between' : 'flex-start'}">
-          <button class="hit" data-act="play" style="width:${Math.max(44,b)}px;height:${Math.max(44,b)}px"><span style="display:flex;align-items:center;justify-content:center;width:${b}px;height:${b}px;border-radius:50%;background:#fff;color:#0b0b10">${playIcon(icz(24))}</span></button>
-          ${dockBtn('back10', ic('replay', icz(22)))}${dockBtn('fwd10', fwdIcon(icz(22)))}
-          ${seekPart}
-          <span style="width:1px;height:22px;background:rgba(255,255,255,.15);margin:0 4px"></span>
-          <button class="hit" data-act="speed" style="height:44px;padding:0 8px;font-size:14px;font-weight:500">${speedLabel(S.speed)}</button>
-          ${dockBtn('subsToggle', ic('cc', icz(22)), 'Subtitles')}${dockBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(22)))}${dockBtn('lock', ic('unlock', icz(22)))}${dockBtn('more', ic('more', icz(22)))}
+  // Split: the type moves to the top, so the bottom carries only the line and the transport.
+  () => ({ menuAt: 'bottom', html: (S.locked ? '' :
+      `<div class="abs" style="left:0;right:0;top:0;height:42%;background:linear-gradient(rgba(0,0,0,${Math.min(1,.8*S.T.scrim)}),transparent)"></div>` +
+      `<div class="abs" style="left:0;right:0;bottom:0;height:38%;background:linear-gradient(transparent,rgba(0,0,0,${Math.min(1,.75*S.T.scrim)}))"></div>`) +
+    (S.locked ? lockedView() : `
+      <div class="abs row" style="left:0;right:0;top:0;padding:6px 8px;align-items:flex-start">
+        ${glassBtn('back', ic('back', icz(24)))}
+        <div style="flex:1;padding:${Math.max(48, vis(48))/2 - S.T.title*0.75}px 12px 0">
+          <div class="title" style="font-size:${Math.round(S.T.title*1.4)}px;font-weight:700;letter-spacing:-.01em;line-height:1.1">${TITLE}</div>
+          <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:3px">${leftTxt()}</div>
         </div>
-      </div>`) };
-  },
+        ${glassBtn('more', ic('more', icz(24)))}<span style="width:4px"></span>${glassBtn('engine', ic('gear', icz(24)))}
+      </div>
+      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 10px">
+        ${seekBar('', 32)}
+        <div class="row t" style="justify-content:space-between;margin-top:-6px"><span data-pos>${fmt(S.pos)}</span><span>${fmt(S.dur)}</span></div>
+        ${cinemaRow(accentPlay())}
+      </div>`) }),
+
+  // Outline: Cinema's layout with the accent moved off the button onto the progress, plus the end time.
+  () => ({ menuAt: 'bottom', html: cinemaScrim() + (S.locked ? lockedView() : `
+      ${cinemaTop()}
+      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 10px">
+        <div class="title" style="font-size:${Math.round(S.T.title*1.45)}px;font-weight:600;letter-spacing:-.005em;line-height:1.1;${S.orient === 'port' ? '' : 'max-width:70%'}">${TITLE}</div>
+        <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:4px">${leftTxt()}<span style="opacity:.5">  ·  </span>ends ${endsAt()}</div>
+        ${seekBar('margin-top:6px', 32, acc())}
+        <div class="row t" style="justify-content:space-between;margin-top:-6px"><span data-pos>${fmt(S.pos)}</span><span>${fmt(S.dur)}</span></div>
+        ${cinemaRow(`<button class="hit" data-act="play" style="height:48px"><span class="gl" style="gap:6px;height:${Math.max(36, 44*S.T.cs)}px;padding:0 ${18*S.T.cs}px 0 ${12*S.T.cs}px;font-weight:600;font-size:15px;box-shadow:var(--gsh),inset 0 0 0 1.5px rgba(255,255,255,.7)">${playIcon(icz(26))}${S.playing ? 'Pause' : 'Play'}</span></button>`)}
+      </div>`) }),
 ];
 
 const chk = on => `<span class="ck">${on ? ic('check', 20) : ''}</span>`;
