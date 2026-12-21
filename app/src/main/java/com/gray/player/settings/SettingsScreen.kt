@@ -211,7 +211,6 @@ private fun LazyListScope.galleryItems(context: android.content.Context) {
         item { Toggle("Pin section titles while scrolling", null, Settings.stickySections) }
         item { Choice("Video names", null, listOf("Below", "Overlay", "Hidden").map { it to it }, Settings.labels) }
         item { IntSlider("Name lines", Settings.titleLines, 1..3) { "$it" } }
-        item { Toggle("Length on thumbnail", null, Settings.lengthBadge) }
 
         item { Section("Folders") }
         item { Choice("Folder look", null, listOf("Icon", "Cover", "Stack", "Mosaic").map { it to it }, Settings.folderStyle) }

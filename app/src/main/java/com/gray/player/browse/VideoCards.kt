@@ -97,13 +97,6 @@ fun Thumbnail(
                 Box(Modifier.fillMaxHeight().fillMaxWidth(progress.fraction).background(Aether.Indigo))
             }
         }
-        if (Settings.lengthBadge.value && video.durationMs > 0) {
-            Text(
-                formatDuration(video.durationMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(5.dp))
-                    .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 1.dp),
-            )
-        }
         if (selected != null) {
             Box(
                 Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).clip(CircleShape)

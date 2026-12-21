@@ -99,7 +99,6 @@ object Settings {
     val stickySections = Setting("sticky_sections", true)
     val labels = Setting("labels", "Hidden") // Below, Overlay, Hidden
     val titleLines = Setting("title_lines", 2)
-    val lengthBadge = Setting("length_badge", true)
     val folderStyle = Setting("folder_style", "Stack") // Icon, Cover, Stack, Mosaic
     val folderColumns = Setting("folder_columns", 2)
     val folderAspect = Setting("folder_aspect", "3:2")
