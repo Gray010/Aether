@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Player UI mock</title>
+<meta name="claude:search" content="An editable mock of an Android video player's control overlay, drawn inside a phone frame over a sample film still. Flip between four design variants, switch states such as paused, buffering, locked, subtitles or menus open, and tune button size, icon size, glass strength, seekbar and colours with sliders, then copy the values as JSON. A design playground or prototype picker for a media player UI.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8edf0);--sub:light-dark(#55606a,#9fb0b9);--panel:light-dark(#e3ecf0,#18252c);--line:light-dark(#c4d2d9,#2c3d46);--red:#e3120b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:76px 16px 8px}
+header b{display:inline-block;background:var(--red);color:#fff;font:600 12px Inter,sans-serif;padding:3px 8px;margin-bottom:10px}
+h1{font:600 clamp(30px,4.5vw,44px)/1.05 "Source Serif 4",Georgia,serif;margin:0 0 6px}
+header p{margin:0;color:var(--sub);max-width:70ch}
+main{max-width:1240px;margin:0 auto;padding:12px 16px 40px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){main{grid-template-columns:minmax(0,1fr) 330px;align-items:start}aside{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}}
+.stagewrap{background:#0c1215;padding:22px;display:flex;justify-content:center}
+.dev{position:relative}
+.screen{position:absolute;left:0;top:0;transform-origin:0 0;background:#000;overflow:hidden;border-radius:26px;box-shadow:0 0 0 9px #050607,0 0 0 10px #2b3238;font-family:Roboto,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;touch-action:none}
+.scene{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.scene svg{display:block;width:100%;height:100%}
+.ov{position:absolute;inset:0}
+.abs{position:absolute}
+.row{display:flex;align-items:center}
+.title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.t{font-size:12px;font-weight:500;color:#E7E7EA;font-variant-numeric:tabular-nums}
+.hit{display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer;border:0;background:none;color:#fff;padding:0;font:inherit}
+.gl{display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--gbg);box-shadow:var(--gsh);transition:transform 120ms ease-out}
+.gl.pri{box-shadow:var(--gsh2)}
+.hit:active .gl,.hit:active .bare{transform:scale(.94)}
+.bare{display:flex;transition:transform 120ms ease-out;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
+svg.i{fill:currentColor;display:block}
+.seek{position:relative;cursor:pointer;touch-action:none}
+.seek i{position:absolute;top:50%;transform:translateY(-50%);border-radius:99px;display:block}
+.seek .tk{left:0;right:0;background:rgba(255,255,255,.25)}
+.seek .th{border-radius:50%;transform:translate(-50%,-50%)}
+.seek .lb{top:auto;bottom:100%;transform:translate(-50%,-4px);background:rgba(0,0,0,.6);padding:4px 12px;font-size:12px;font-weight:500;white-space:nowrap;font-style:normal}
+.pill{background:rgba(0,0,0,.6);border-radius:99px;padding:8px 16px;font-size:14px;font-weight:500;white-space:nowrap}
+.cue{position:absolute;left:24px;right:24px;text-align:center;font-weight:500;text-shadow:0 2px 6px #000;line-height:1.3}
+.spin{width:32px;height:32px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .9s linear infinite;position:absolute;left:50%;top:50%;margin:-16px}
+@keyframes sp{to{transform:rotate(1turn)}}
+.menu{position:absolute;min-width:180px;background:#24242E;border-radius:4px;padding:8px 0;box-shadow:0 6px 18px rgba(0,0,0,.5);font-size:14px;z-index:5}
+.menu .mi{display:flex;align-items:center;gap:12px;height:44px;padding:0 16px 0 12px;cursor:pointer;color:#E7E7EA;white-space:nowrap}
+.menu .mi:hover{background:rgba(255,255,255,.06)}
+.menu .ck{width:24px;flex:none;display:flex}
+.menu .hd{font-size:12px;font-weight:500;color:#A1A1AA;padding:4px 16px}
+.menu hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:6px 0}
+.menu .tb{color:#c7cbff;font-weight:500;padding:6px 8px;cursor:pointer}
+aside{background:var(--panel);padding:18px}
+aside h2{font:600 20px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 10px}
+aside h2:not(:first-child){margin-top:22px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin-bottom:10px;align-items:center}
+.ctl label{font-size:14px;font-weight:500}
+.ctl output{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.ctl input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--red);height:28px}
+.ctl small{grid-column:1/-1;color:var(--sub);font-size:12px;margin-top:-4px}
+select{font:16px Inter,sans-serif;width:100%;height:40px;padding:0 8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:500 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two label{font-size:13px;color:var(--sub);display:block;margin-bottom:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.acts button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:0;cursor:pointer;background:var(--red);color:#fff}
+.acts button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--line);padding:10px;font-size:12px;line-height:1.45;margin:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.note{font-size:12px;color:var(--sub);margin-top:8px}
+.vnote{color:var(--sub);font-size:13px;text-align:center;margin:12px 0 0}
+.fullbtn{display:block;margin:10px auto 0;font:600 14px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+body.full .stagewrap{position:fixed;inset:0;z-index:100;background:#000;padding:44px 0 0;align-items:center}
+body.full .screen{border-radius:0;box-shadow:none}
+#exitFull{display:none;position:fixed;right:8px;top:4px;z-index:101;font:600 13px Inter,sans-serif;padding:10px 14px;border-radius:99px;border:0;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+body.full #exitFull{display:block}body.full .proto-picker{top:4px}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:3s}.gl,.bare{transition:none}}
+
+/* Picker: harness chrome, verbatim from the prototype spec */
+.proto-picker{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(10,10,10,.82);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 8px 24px rgba(0,0,0,.24),0 2px 6px rgba(0,0,0,.12);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+.proto-picker-highlight{position:absolute;top:4px;left:0;height:28px;border-radius:999px;background:rgba(255,255,255,.12);will-change:transform}
+.proto-picker[data-ready] .proto-picker-highlight{transition:transform 250ms cubic-bezier(.23,1,.32,1),width 250ms cubic-bezier(.23,1,.32,1)}
+@media(prefers-reduced-motion:reduce){.proto-picker[data-ready] .proto-picker-highlight{transition:none}}
+.proto-picker-item{position:relative;display:flex;align-items:center;height:28px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:rgba(255,255,255,.55);font:inherit;cursor:pointer;transition:color 150ms ease-out}
+.proto-picker-item:hover{color:rgba(255,255,255,.85)}
+.proto-picker-item:active{transform:scale(.97)}
+.proto-picker-item:focus-visible{outline:2px solid rgba(255,255,255,.4);outline-offset:2px}
+.proto-picker-item[data-active]{color:#fff}
+.proto-picker[data-position="top"]{bottom:auto;top:24px}
+</style></head><body>
+
+<nav class="proto-picker" aria-label="Prototype variants" data-position="top">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Current</button>
+  <button class="proto-picker-item">Quiet</button>
+  <button class="proto-picker-item">Cinema</button>
+  <button class="proto-picker-item">Dock</button>
+</nav>
+
+<header>
+  <b>Prototype</b>
+  <h1>Player controls, four ways</h1>
+  <p>Current is today's PlayerScreen. Flip variants with the bar at the top or keys 1–4, tap the screen to show or hide controls, and drag the seekbar. Sliders change every variant live.</p>
+</header>
+
+<main>
+  <section>
+    <div class="stagewrap"><div class="dev" id="dev"><div class="screen" id="screen"></div></div></div>
+    <p class="vnote" id="vnote"></p>
+    <button class="fullbtn" id="goFull" type="button">View full screen, real size</button><button id="exitFull" type="button">Exit full screen</button>
+  </section>
+  <aside>
+    <h2>State</h2>
+    <div class="chips" id="chips"></div>
+    <div class="two" style="margin-top:12px">
+      <div><label for="menu">Open menu</label><select id="menu"><option value="">None</option><option value="speed">Speed</option><option value="more">More</option><option value="subs">Subtitles</option><option value="engine">Engine</option></select></div>
+      <div><label for="orient">Orientation</label><select id="orient"><option value="land">Landscape</option><option value="port">Portrait</option></select></div>
+      <div><label for="scene">Picture</label><select id="scene"><option value="dusk">Dusk</option><option value="snow">Bright snow</option><option value="night">Night city</option></select></div>
+      <div><label for="accent">Accent</label><select id="accent"></select></div>
+    </div>
+    <h2>Look</h2>
+    <div id="sliders"></div>
+    <div class="two"><div><label for="seekColor">Seekbar colour</label><select id="seekColor"><option value="white">White</option><option value="accent">Accent</option></select></div></div>
+    <h2>Export</h2>
+    <div class="acts"><button id="copy">Copy values</button><button class="sec" id="reset">Reset look</button></div>
+    <pre id="json"></pre>
+    <p class="note">Values with a Settings key map straight to the app's settings; the rest are constants in PlayerScreen.kt. The mock draws the glass the way the app does (tint, inner glow, rim), with no blur, except Dock, which adds a blur that needs Android 12+.</p>
+  </aside>
+</main>
+
+<script>
+{
+const ICON = {
+  back:'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+  play:'M8 5v14l11-7z',
+  pause:'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
+  replay:'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
+  vol:'M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z',
+  mute:'M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z',
+  lock:'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
+  unlock:'M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h1.9c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z',
+  more:'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+  gear:'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+  fsx:'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
+  cc:'M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z',
+  check:'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+};
+const ACCENTS = {Indigo:'#818CF8',Cyan:'#22D3EE',Emerald:'#34D399',Amber:'#FBBF24',Pink:'#F472B6',Violet:'#A78BFA',Red:'#F87171',White:'#F4F4F6'};
+const SPEEDS = [0.5,0.75,1,1.25,1.5,2];
+const TITLE = 'The Long Way North (2024)';
+const CUE = 'We keep walking until the river turns.';
+const NAMES = ['Current','Quiet','Cinema','Dock'];
+const NOTES = [
+  "Today's layout: glass circles, title on top, transport centred under the seekbar.",
+  'Minimal chrome: bare icons, one thin line, the picture stays almost clear.',
+  'Type first: big title and time left, one accent play button.',
+  'One surface: every control in a single floating glass bar.',
+];
+// [key, label, settings key or where it lives, min, max, step, default]
+const SLIDERS = [
+  ['cs','Button size','control_scale',0.6,1.6,0.05,1],
+  ['is','Icon size','icon_scale',0.8,1.8,0.05,1.35],
+  ['glass','Glass strength','glass_strength',0.05,0.5,0.01,0.18],
+  ['seekT','Seekbar thickness','seek_thickness',1,8,1,3],
+  ['subS','Subtitle size','subtitle_scale',0.6,2,0.05,1],
+  ['scrim','Scrim darkness','scrim alphas',0,1.6,0.05,1],
+  ['title','Title size','AetherText.Title',12,28,1,18],
+];
+const CHIPS = [['playing','Playing'],['controls','Controls'],['buffering','Buffering'],['subs','Subtitles'],['locked','Locked'],['muted','Muted'],['pill','Gesture readout']];
+const LOOK = () => Object.fromEntries(SLIDERS.map(s => [s[0], s[6]]).concat([['accent','Indigo'],['seekColor','white']]));
+const FRESH = () => ({v:0,playing:true,controls:true,buffering:false,subs:true,locked:false,muted:false,pill:false,menu:'',orient:'land',scene:'dusk',pos:4385000,dur:7843000,speed:1,delay:0,T:LOOK()});
+
+let S = FRESH();
+try { const saved = JSON.parse(localStorage.getItem('player-mock') || 'null'); if (saved) S = {...S, ...saved, T:{...S.T, ...saved.T}}; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const screen = $('screen'), dev = $('dev');
+const clamp = (x,a,b) => Math.min(b, Math.max(a, x));
+const fmt = ms => { const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = String(s%60).padStart(2,'0'); return h ? `${h}:${String(m).padStart(2,'0')}:${x}` : `${m}:${x}`; };
+const speedLabel = s => String(s).replace(/\.0$/,'') + '×';
+const ic = (n, size, extra='') => `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24" ${extra}><path d="${ICON[n]}"/></svg>`;
+const acc = () => ACCENTS[S.T.accent] || ACCENTS.Indigo;
+const frac = () => S.dur ? clamp(S.pos / S.dur, 0, 1) : 0;
+
+// Sizes follow PlayerScreen: visual = base × 0.7 × control scale; icons also × icon scale; tap box at least 48.
+const vis = b => b * 0.7 * S.T.cs;
+const icz = b => b * 0.7 * S.T.cs * S.T.is;
+const glassBtn = (act, icon, base = 48, pri = false, iconBase = 24, label = act) =>
+  `<button class="hit" data-act="${act}" aria-label="${label}" style="width:${Math.max(48, vis(base))}px;height:${Math.max(48, vis(base))}px"><span class="gl${pri ? ' pri' : ''}" style="width:${vis(base)}px;height:${vis(base)}px">${icon}</span></button>`;
+const bareBtn = (act, icon, label = act) => `<button class="hit" data-act="${act}" aria-label="${label}" style="width:48px;height:48px"><span class="bare">${icon}</span></button>`;
+const speedPill = () => `<button class="hit" data-act="speed" style="width:${Math.max(48, 64*.7*S.T.cs)}px;height:48px"><span class="gl" style="width:${64*.7*S.T.cs}px;height:${48*.7*S.T.cs}px;font-size:14px;font-weight:500">${speedLabel(S.speed)}</span></button>`;
+const playIcon = n => ic(S.playing ? 'pause' : 'play', n);
+const fwdIcon = n => ic('replay', n, 'style="transform:scaleX(-1)"');
+const seekBar = (style, h = 48) => {
+  const t = S.T.seekT, c = S.T.seekColor === 'accent' ? acc() : '#fff', f = frac() * 100, dragging = drag;
+  const st = t + (dragging ? 2 : 0), r = t + (dragging ? 5 : 2);
+  return `<div class="seek" data-seek style="height:${h}px;${style}"><i class="tk" style="height:${st}px"></i><i class="fl" data-fill style="left:0;width:${f}%;height:${st}px;background:${c}"></i><i class="th" data-thumb style="left:${f}%;width:${r*2}px;height:${r*2}px;background:${c}"></i>${dragging ? `<i class="lb" data-lbl style="left:${f}%">${fmt(S.pos)}</i>` : ''}</div>`;
+};
+const scrims = (top, bot, topH = 30, botH = 60) => S.locked ? '' :
+  `<div class="abs" style="left:0;right:0;top:0;height:${topH}%;background:linear-gradient(rgba(0,0,0,${top*S.T.scrim}),transparent)"></div>` +
+  `<div class="abs" style="left:0;right:0;bottom:0;height:${botH}%;background:linear-gradient(transparent,rgba(0,0,0,${bot*S.T.scrim}))"></div>`;
+const lockedView = () => `<div class="abs bot" style="left:0;right:0;bottom:24px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="pill">Hold to unlock</span>${glassBtn('unlock', ic('lock', icz(24)), 56)}</div>`;
+
+// Each variant returns the controls overlay and where its menus open.
+const VARIANTS = [
+  // Current: a straight copy of PlayerScreen.kt.
+  () => ({ menuAt: 'top', html: scrims(.6, .75) + (S.locked ? lockedView() : `
+    <div class="abs row" style="left:0;right:0;top:0;padding:4px 8px">
+      ${glassBtn('back', ic('back', icz(24)))}<span style="width:8px"></span>
+      <span class="title" style="flex:1;font-size:${S.T.title}px">${TITLE}</span>
+      ${speedPill()}<span style="width:4px"></span>${glassBtn('more', ic('more', icz(24)))}<span style="width:4px"></span>${glassBtn('engine', ic('gear', icz(24)))}
+    </div>
+    <div class="abs bot" style="left:0;right:0;bottom:0;padding:8px">
+      <div class="row" style="padding:0 8px"><span class="t" data-pos>${fmt(S.pos)}</span>${seekBar('flex:1;margin:0 8px')}<span class="t">${fmt(S.dur)}</span><span style="width:8px"></span>${glassBtn('fs', ic('fsx', icz(24)))}</div>
+      <div style="position:relative;display:flex;justify-content:center;align-items:center;padding:4px 0">
+        <span class="abs" style="left:0">${glassBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}</span>
+        <span class="row" style="gap:24px">${glassBtn('back10', ic('replay', icz(24)))}${glassBtn('play', playIcon(icz(32)), 64, true)}${glassBtn('fwd10', fwdIcon(icz(24)))}</span>
+        <span class="abs" style="right:0">${glassBtn('lock', ic('unlock', icz(24)))}</span>
+      </div>
+    </div>`) }),
+
+  // Quiet: bare icons, a thin line, light scrims.
+  () => ({ menuAt: 'top', html: scrims(.45, .55, 22, 38) + (S.locked ? lockedView() : `
+    <div class="abs row" style="left:0;right:0;top:0;padding:4px 12px 4px 4px">
+      ${bareBtn('back', ic('back', icz(24)))}
+      <span class="title" style="flex:1;font-size:${S.T.title - 2}px;opacity:.92;text-shadow:0 1px 3px rgba(0,0,0,.6)">${TITLE}</span>
+      <button class="hit" data-act="speed" style="height:48px;padding:0 10px;font-size:14px;font-weight:500"><span class="bare">${speedLabel(S.speed)}</span></button>
+      ${bareBtn('more', ic('more', icz(24)))}
+    </div>
+    <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 12px 6px">
+      ${seekBar('margin:0 8px', 28)}
+      <div class="row">
+        ${bareBtn('play', playIcon(icz(28)))}
+        <span class="t" style="margin-left:4px"><span data-pos>${fmt(S.pos)}</span><span style="opacity:.6"> / ${fmt(S.dur)}</span></span>
+        <span style="flex:1"></span>
+        ${bareBtn('subsToggle', ic('cc', icz(24)), 'Subtitles')}${bareBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}${bareBtn('lock', ic('unlock', icz(24)))}${bareBtn('engine', ic('gear', icz(24)))}
+      </div>
+    </div>`) }),
+
+  // Cinema: title and time as type, one accent button, left aligned.
+  () => {
+    const left = Math.max(0, S.dur - S.pos), lm = Math.round(left / 60000);
+    const leftTxt = lm >= 60 ? `${Math.floor(lm/60)} h ${lm%60} min left` : `${lm} min left`;
+    const port = S.orient === 'port';
+    return { menuAt: 'bottom', html:
+      (S.locked ? '' : `<div class="abs" style="inset:0;background:linear-gradient(to top,rgba(0,0,0,${Math.min(1,.85*S.T.scrim)}) 0%,rgba(0,0,0,${.35*S.T.scrim}) 45%,transparent 70%)"></div>`) +
+      (S.locked ? lockedView() : `
+      <div class="abs row" style="left:0;right:0;top:0;padding:4px 8px">${glassBtn('back', ic('back', icz(24)))}<span style="flex:1"></span>${glassBtn('more', ic('more', icz(24)))}<span style="width:4px"></span>${glassBtn('engine', ic('gear', icz(24)))}</div>
+      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 10px">
+        <div style="font-size:${Math.round(S.T.title*1.55)}px;font-weight:700;letter-spacing:-.01em;line-height:1.1;${port ? '' : 'max-width:70%'}" class="title">${TITLE}</div>
+        <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:4px">${leftTxt}${S.speed !== 1 ? ` at ${speedLabel(S.speed)}` : ''}</div>
+        ${seekBar('margin-top:6px', 32)}
+        <div class="row t" style="justify-content:space-between;margin-top:-6px"><span data-pos>${fmt(S.pos)}</span><span>${fmt(S.dur)}</span></div>
+        <div class="row" style="margin-top:6px;gap:4px;flex-wrap:wrap">
+          <button class="hit" data-act="play" style="height:48px"><span style="display:flex;align-items:center;gap:6px;height:${Math.max(36, 44*S.T.cs)}px;padding:0 ${18*S.T.cs}px 0 ${12*S.T.cs}px;border-radius:999px;background:${acc()};color:#0b0b10;font-weight:700;font-size:15px">${playIcon(icz(26))}${S.playing ? 'Pause' : 'Play'}</span></button>
+          ${bareBtn('back10', ic('replay', icz(24)))}${bareBtn('fwd10', fwdIcon(icz(24)))}
+          <span style="flex:1"></span>
+          <button class="hit" data-act="speed" style="height:48px;padding:0 8px;font-size:14px;font-weight:500"><span class="bare">${speedLabel(S.speed)}</span></button>
+          ${bareBtn('subsToggle', ic('cc', icz(24)), 'Subtitles')}${bareBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}${bareBtn('lock', ic('unlock', icz(24)))}
+        </div>
+      </div>`) };
+  },
+
+  // Dock: one floating glass bar; nothing else on the picture.
+  () => {
+    const port = S.orient === 'port', b = 40 * S.T.cs;
+    const dockBtn = (act, icon, label = act) => `<button class="hit" data-act="${act}" aria-label="${label}" style="width:${Math.max(40,b)}px;height:${Math.max(44,b)}px"><span class="bare" style="filter:none">${icon}</span></button>`;
+    const seekPart = `<div class="row" style="${port ? 'flex-basis:100%;order:-1;' : 'flex:1;'}padding:0 6px"><span class="t" data-pos>${fmt(S.pos)}</span>${seekBar('flex:1;margin:0 10px', 36)}<span class="t">${fmt(S.dur)}</span></div>`;
+    return { menuAt: 'bottom', html: (S.locked ? '' : `<div class="abs" style="left:0;right:0;bottom:0;height:30%;background:linear-gradient(transparent,rgba(0,0,0,${.35*S.T.scrim}))"></div>`) +
+      (S.locked ? lockedView() : `
+      <div class="abs row" style="left:0;top:0;padding:8px;gap:8px;max-width:75%">${glassBtn('back', ic('back', icz(24)))}<span class="gl title" style="height:${vis(48)}px;padding:0 16px;font-size:${S.T.title - 4}px;border-radius:999px;display:block;line-height:${vis(48)}px">${TITLE}</span></div>
+      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 12px 12px;display:flex;justify-content:center">
+        <div class="row" style="flex-wrap:wrap;width:100%;max-width:760px;padding:6px 8px;border-radius:${port ? 28 : 999}px;background:var(--gbg);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);justify-content:${port ? 'space-between' : 'flex-start'}">
+          <button class="hit" data-act="play" style="width:${Math.max(44,b)}px;height:${Math.max(44,b)}px"><span style="display:flex;align-items:center;justify-content:center;width:${b}px;height:${b}px;border-radius:50%;background:#fff;color:#0b0b10">${playIcon(icz(24))}</span></button>
+          ${dockBtn('back10', ic('replay', icz(22)))}${dockBtn('fwd10', fwdIcon(icz(22)))}
+          ${seekPart}
+          <span style="width:1px;height:22px;background:rgba(255,255,255,.15);margin:0 4px"></span>
+          <button class="hit" data-act="speed" style="height:44px;padding:0 8px;font-size:14px;font-weight:500">${speedLabel(S.speed)}</button>
+          ${dockBtn('subsToggle', ic('cc', icz(22)), 'Subtitles')}${dockBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(22)))}${dockBtn('lock', ic('unlock', icz(22)))}${dockBtn('more', ic('more', icz(22)))}
+        </div>
+      </div>`) };
+  },
+];
+
+const chk = on => `<span class="ck">${on ? ic('check', 20) : ''}</span>`;
+const mi = (act, text, on = null) => `<div class="mi" data-act="${act}">${on === null ? '' : chk(on)}${text}</div>`;
+const menuHtml = () => {
+  switch (S.menu) {
+    case 'speed': return SPEEDS.map(s => mi('speed:' + s, speedLabel(s), s === S.speed)).join('');
+    case 'more': return mi('noop', 'Fill screen') + mi('noop', 'Rotate') + mi('menu:subs', 'Subtitles');
+    case 'subs': return mi('sub:off', 'Off', !S.subs) + mi('sub:on', 'English', S.subs) + mi('noop', 'English (SDH)', false) + '<hr>' + mi('noop', 'Load from file') +
+      `<div class="mi" style="cursor:default">Sync: ${S.delay > 0 ? '+' : ''}${(S.delay/1000).toFixed(1)} s<span style="flex:1"></span><span class="tb" data-act="delay:-100">−0.1</span><span class="tb" data-act="delay:100">+0.1</span></div>`;
+    case 'engine': return `<div class="hd">Auto · Media3 · Hardware</div><hr><div class="hd">Engine</div>` + ['Auto','Media3','mpv'].map((k,i) => mi('noop', k, i === 0)).join('') +
+      `<hr><div class="hd">Decoder</div>` + ['Hardware','Hardware compatible','Software'].map((k,i) => mi('noop', k, i === 0)).join('');
+  }
+  return '';
+};
+
+const SCENES = {
+  dusk: {sky:['#1d2b53','#7e4a6b','#e88a5c','#f6c97f'], sun:'#ffe2a8', hills:['#5b3b57','#3a2843','#1e1628'], ground:'#120d18'},
+  snow: {sky:['#9fd3ff','#cfe9ff','#eef7ff','#ffffff'], sun:'#ffffff', hills:['#dfe9f2','#c6d6e4','#f4f8fb'], ground:'#fbfdff'},
+  night:{sky:['#03050c','#0a1230','#152049','#1d2a5a'], sun:'#e6e9ff', hills:['#0b1024','#070a18','#04060f'], ground:'#020308'},
+};
+const sceneSvg = k => {
+  const c = SCENES[k] || SCENES.dusk;
+  const lights = k === 'night' ? Array.from({length: 60}, (_, i) => `<rect x="${(i*137)%1600}" y="${640 + (i*53)%180}" width="6" height="9" fill="#ffd27a" opacity="${.4 + (i%5)/10}"/>`).join('') : '';
+  return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1">${c.sky.map((s,i) => `<stop offset="${i/3}" stop-color="${s}"/>`).join('')}</linearGradient></defs>
+    <rect width="1600" height="900" fill="url(#sk)"/><circle cx="1080" cy="${k === 'night' ? 170 : 470}" r="${k === 'night' ? 46 : 110}" fill="${c.sun}" opacity=".95"/>
+    <path d="M0 560 L220 420 L380 500 L560 360 L760 520 L960 400 L1180 540 L1380 430 L1600 520 V900 H0Z" fill="${c.hills[0]}"/>
+    <path d="M0 650 L180 560 L420 640 L640 540 L900 660 L1120 580 L1360 650 L1600 590 V900 H0Z" fill="${c.hills[1]}"/>
+    <path d="M0 760 Q400 700 800 750 T1600 730 V900 H0Z" fill="${c.ground}"/>${lights}
+    <path d="M520 900 L700 760 L760 760 L640 900Z" fill="${c.hills[2]}" opacity=".7"/></svg>`;
+};
+
+let drag = false, botH = 0;
+
+function applyLook() {
+  const k = S.T.glass / 0.18, a = clamp(0.4 * k, 0.15, 0.9);
+  const band = g => `inset 0 0 0 1px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 3px 2px rgba(255,255,255,${g}),inset 0 0 6px 4px rgba(255,255,255,${g}),inset 0 0 10px 6px rgba(255,255,255,${g})`;
+  screen.style.setProperty('--gbg', `rgba(14,16,20,${a})`);
+  screen.style.setProperty('--gsh', band(0.10/3));
+  screen.style.setProperty('--gsh2', band(0.16/3));
+}
+
+function fit() {
+  const port = S.orient === 'port', W = port ? 390 : 844, H = port ? 844 : 390;
+  const full = document.body.classList.contains('full');
+  const avail = full ? innerWidth : dev.parentElement.clientWidth - 44, maxH = full ? innerHeight - 44 : port ? Math.min(760, innerHeight - 120) : Infinity;
+  const sc = Math.min(full ? 4 : 1.2, avail / W, maxH / H);
+  screen.style.width = W + 'px'; screen.style.height = H + 'px';
+  screen.style.transform = `scale(${sc})`;
+  dev.style.width = W * sc + 'px'; dev.style.height = H * sc + 'px';
+}
+
+function render() {
+  applyLook(); fit();
+  const port = S.orient === 'port', W = port ? 390 : 844, H = port ? 844 : 390;
+  const vw = Math.min(W, H * 16 / 9), vh = vw * 9 / 16;
+  const v = VARIANTS[S.v]();
+  const menu = S.menu && S.controls && !S.locked ? `<div class="menu" style="right:12px;${v.menuAt === 'top' ? 'top:56px' : 'bottom:' + (botH + 8) + 'px'};max-height:${H - 70}px;overflow:auto">${menuHtml()}</div>` : '';
+  screen.innerHTML =
+    `<div class="scene" style="width:${vw}px;height:${vh}px">${sceneSvg(S.scene)}</div>` +
+    (S.subs ? `<div class="cue" id="cue" style="font-size:${18*S.T.subS}px;bottom:28px">${CUE}</div>` : '') +
+    (S.controls ? `<div class="ov" id="ov">${v.html}</div>` : '') +
+    (S.pill ? `<div class="abs" style="right:12px;top:${S.controls ? 64 : 12}px"><span class="pill">+10 s  ·  ${fmt(S.pos)}</span></div>` : '') +
+    (S.buffering ? '<div class="spin"></div>' : '') + menu;
+  const bot = screen.querySelector('.bot');
+  botH = bot ? bot.offsetHeight : 0;
+  const cue = $('cue');
+  if (cue) cue.style.bottom = (S.controls && !S.locked && botH ? botH + 8 : 28) + 'px';
+  if (menu && v.menuAt === 'bottom') screen.querySelector('.menu').style.bottom = botH + 8 + 'px';
+  $('vnote').textContent = NAMES[S.v] + ': ' + NOTES[S.v];
+  syncPanel();
+  save();
+}
+
+// The clock only repaints the time and the line.
+function tick() {
+  screen.querySelectorAll('[data-pos]').forEach(e => e.textContent = fmt(S.pos));
+  const f = frac() * 100 + '%';
+  screen.querySelectorAll('[data-fill]').forEach(e => e.style.width = f);
+  screen.querySelectorAll('[data-thumb],[data-lbl]').forEach(e => e.style.left = f);
+  screen.querySelectorAll('[data-lbl]').forEach(e => e.textContent = fmt(S.pos));
+}
+setInterval(() => {
+  if (S.playing && !S.buffering && !drag) { S.pos = Math.min(S.dur, S.pos + 250 * S.speed); tick(); }
+}, 250);
+
+function act(a) {
+  const [k, arg] = a.split(':');
+  switch (k) {
+    case 'play': S.playing = !S.playing; break;
+    case 'back10': S.pos = Math.max(0, S.pos - 10000); break;
+    case 'fwd10': S.pos = Math.min(S.dur, S.pos + 10000); break;
+    case 'mute': S.muted = !S.muted; break;
+    case 'lock': S.locked = true; S.menu = ''; break;
+    case 'unlock': S.locked = false; break;
+    case 'subsToggle': S.subs = !S.subs; break;
+    case 'speed': if (arg) { S.speed = +arg; S.menu = ''; } else S.menu = S.menu === 'speed' ? '' : 'speed'; break;
+    case 'more': S.menu = S.menu ? '' : 'more'; break;
+    case 'engine': S.menu = S.menu === 'engine' ? '' : 'engine'; break;
+    case 'menu': S.menu = arg; break;
+    case 'sub': S.subs = arg === 'on'; S.menu = ''; break;
+    case 'delay': S.delay += +arg; break;
+    case 'noop': S.menu = ''; break;
+    default: return;
+  }
+  render();
+}
+
+screen.addEventListener('click', e => {
+  if (e.target.closest('[data-seek]')) return;
+  const t = e.target.closest('[data-act]');
+  if (t) return act(t.dataset.act);
+  if (e.target.closest('.menu')) return;
+  if (S.menu) S.menu = ''; else S.controls = !S.controls;
+  render();
+});
+
+const seekTo = (el, x) => { const r = el.getBoundingClientRect(); S.pos = clamp((x - r.left) / r.width, 0, 1) * S.dur; };
+screen.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-seek]');
+  if (!el) return;
+  e.preventDefault();
+  drag = true; seekTo(el, e.clientX); render();
+  const move = ev => { const s = screen.querySelector('[data-seek]'); if (s) { seekTo(s, ev.clientX); tick(); } };
+  const up = () => { drag = false; removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); render(); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+
+// Panel
+$('accent').innerHTML = Object.keys(ACCENTS).map(n => `<option>${n}</option>`).join('');
+$('chips').innerHTML = CHIPS.map(([k, l]) => `<button type="button" id="chip-${k}" data-k="${k}" aria-pressed="false">${l}</button>`).join('');
+$('sliders').innerHTML = SLIDERS.map(([k, l, key, mn, mx, st]) =>
+  `<div class="ctl"><label for="s-${k}">${l}</label><output id="o-${k}"></output><input type="range" id="s-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><small>${key}</small></div>`).join('');
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[b.dataset.k] = !S[b.dataset.k]; if (b.dataset.k === 'locked' && S.locked) S.controls = true; render(); });
+$('sliders').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S.T[k] = +e.target.value; render(); });
+for (const id of ['menu','orient','scene']) $(id).addEventListener('change', e => { S[id] = e.target.value; if (id === 'menu' && S.menu) { S.controls = true; S.locked = false; } render(); });
+for (const id of ['accent','seekColor']) $(id).addEventListener('change', e => { S.T[id] = e.target.value; render(); });
+
+const exportJson = () => JSON.stringify({
+  variant: NAMES[S.v],
+  settings: {control_scale: S.T.cs, icon_scale: S.T.is, glass_strength: S.T.glass, seek_thickness: S.T.seekT, subtitle_scale: S.T.subS, accent: S.T.accent},
+  code: {scrimScale: S.T.scrim, titleSp: S.T.title, seekColor: S.T.seekColor},
+}, null, 2);
+
+function syncPanel() {
+  CHIPS.forEach(([k]) => $('chip-' + k).setAttribute('aria-pressed', String(!!S[k])));
+  SLIDERS.forEach(([k]) => { const inp = $('s-' + k); if (document.activeElement !== inp) inp.value = S.T[k]; $('o-' + k).textContent = (+S.T[k]).toFixed(k === 'seekT' || k === 'title' ? 0 : 2); });
+  $('menu').value = S.menu; $('orient').value = S.orient; $('scene').value = S.scene;
+  $('accent').value = S.T.accent; $('seekColor').value = S.T.seekColor;
+  $('json').textContent = exportJson();
+}
+function save() { try { localStorage.setItem('player-mock', JSON.stringify(S)); } catch (e) {} }
+
+$('copy').addEventListener('click', async () => {
+  const b = $('copy');
+  try { await navigator.clipboard.writeText(exportJson()); b.textContent = 'Copied'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('json')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Selected, copy it'; }
+  setTimeout(() => b.textContent = 'Copy values', 1600);
+});
+$('reset').addEventListener('click', () => { S.T = LOOK(); render(); });
+
+addEventListener('resize', () => { fit(); });
+const setFull = on => { document.body.classList.toggle('full', on); fit(); moveHighlight(); };
+$('goFull').addEventListener('click', () => setFull(true));
+$('exitFull').addEventListener('click', () => setFull(false));
+addEventListener('keydown', e => { if (e.key === 'Escape') setFull(false); });
+window.claude?.hot?.snapshot?.(() => S);
+
+// Picker wiring, from the prototype spec (variant swap is instant).
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item')];
+function moveHighlight() { const el = items[S.v]; highlight.style.width = el.offsetWidth + 'px'; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+function setActive(i) {
+  if (i < 0 || i >= VARIANTS.length) return;
+  S.v = i; S.menu = '';
+  items.forEach((el, j) => { el.toggleAttribute('data-active', j === i); if (j === i) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); });
+  moveHighlight();
+  render();
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= VARIANTS.length) setActive(n - 1);
+  else if (e.key === 'ArrowRight') setActive((S.v + 1) % VARIANTS.length);
+  else if (e.key === 'ArrowLeft') setActive((S.v - 1 + VARIANTS.length) % VARIANTS.length);
+});
+
+const start = d => { if (d && d.T) S = {...S, ...d, T:{...S.T, ...d.T}}; setActive(clamp(S.v | 0, 0, VARIANTS.length - 1)); requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', ''))); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+document.fonts?.ready.then(() => { moveHighlight(); render(); });
+}
+</script>
+</body></html>
