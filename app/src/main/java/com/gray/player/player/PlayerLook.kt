@@ -1,5 +1,6 @@
 package com.gray.player.player
 
+import com.gray.player.titleFont
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,7 +79,7 @@ object PlayerLook {
     fun apply(name: String) = with(Settings) {
         playerButtonStyle.value = "Bare"; playerButtonShape.value = "Circle"; playerPlayStyle.value = "Pill"
         playerPlayPos.value = "Center"; playerSkipButtons.value = false; playerTitlePos.value = "Top"
-        playerTitleAlign.value = "Center"; playerTitleFont.value = "Slab"; playerTitleBold.value = true
+        playerTitleAlign.value = "Center"; playerTitleBold.value = true
         playerTitleSize.value = 20; playerMeta.value = "None"; playerTime.value = "Combined"; playerThumb.value = "None"
         playerExtras.value = "Menu"; playerScrim.value = "Bottom"; playerScrimStrength.value = 0.8f
         playerMenuStyle.value = "Card"; playerEdge.value = 8; playerGap.value = 0; playerPlaySize.value = 1.2f
@@ -91,7 +92,7 @@ object PlayerLook {
                 playerMeta.value = "Ends"; playerMenuStyle.value = "Side"
             }
             "Light" -> {
-                playerPlayStyle.value = "Outline"; playerTitleFont.value = "Condensed"; playerTitleBold.value = false
+                playerPlayStyle.value = "Outline"; playerTitleBold.value = false
                 playerScrim.value = "None"; playerTrack.value = 0.1f
             }
             "Chips" -> {
@@ -131,16 +132,6 @@ private fun Modifier.skin(pill: Boolean = false): Modifier {
 /** Press feedback: shrink a little, no ripple. */
 internal fun Modifier.pressScale(pressed: Boolean): Modifier =
     graphicsLayer { scaleX = if (pressed) 0.94f else 1f; scaleY = if (pressed) 0.94f else 1f }
-
-@OptIn(ExperimentalTextApi::class)
-private fun titleFamily(name: String, weight: Int): FontFamily {
-    val res = when (name) {
-        "Slab" -> R.font.roboto_slab
-        "Condensed" -> R.font.roboto_condensed
-        else -> return FontFamily.Default
-    }
-    return FontFamily(Font(res, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight))))
-}
 
 /** A control in the chosen button style, drawn at ~70% of 48 dp × button size inside a tap box of at least 48 dp. */
 @Composable
@@ -254,7 +245,7 @@ private fun TitleBlock(title: String, position: () -> Long, durationMs: Long, sp
             title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = if (center) TextAlign.Center else TextAlign.Start,
             style = TextStyle(
-                fontFamily = titleFamily(Settings.playerTitleFont.value, weight), fontWeight = FontWeight(weight),
+                fontFamily = titleFont, fontWeight = FontWeight(weight),
                 fontSize = Settings.playerTitleSize.value.sp, shadow = shadow,
             ),
         )
@@ -449,7 +440,7 @@ internal fun BoxScope.LookMenu(onDismiss: () -> Unit, content: @Composable Colum
 
 @Composable
 internal fun MenuHeader(text: String) {
-    val font = titleFamily(Settings.playerTitleFont.value, 700)
+    val font = titleFont
     Text(text, color = Color(0xFF9A9AA3), fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = font, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp))
 }
 

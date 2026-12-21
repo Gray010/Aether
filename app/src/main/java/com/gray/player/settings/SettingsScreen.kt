@@ -334,7 +334,6 @@ private fun LazyListScope.lookItems() {
 
         item { Section("Title") }
         item { Choice("Alignment", null, listOf("Left", "Center").map { it to it }, Settings.playerTitleAlign) }
-        item { Choice("Font", null, listOf("Roboto", "Condensed", "Slab").map { it to it }, Settings.playerTitleFont) }
         item { Toggle("Bold", null, Settings.playerTitleBold) }
         item { IntSlider("Size", Settings.playerTitleSize, 12..32) { "$it sp" } }
         item { Choice("Under the title", null, listOf("Left" to "Time left", "Ends" to "Ends at", "Both" to "Both", "None" to "Nothing"), Settings.playerMeta) }

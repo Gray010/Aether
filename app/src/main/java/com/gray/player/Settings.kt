@@ -156,7 +156,6 @@ object Settings {
     val playerSkipButtons = Setting("player_skip_buttons", false)
     val playerTitlePos = Setting("player_title_pos", "Top") // Top, Bottom, None
     val playerTitleAlign = Setting("player_title_align", "Center") // Left, Center
-    val playerTitleFont = Setting("player_title_font", "Slab") // Roboto, Condensed, Slab
     val playerTitleBold = Setting("player_title_bold", true)
     val playerTitleSize = Setting("player_title_size", 20)
     val playerMeta = Setting("player_meta", "None") // Left, Ends, Both, None
