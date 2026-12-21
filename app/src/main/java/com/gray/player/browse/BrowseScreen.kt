@@ -149,7 +149,7 @@ fun BrowseScreen(
     val showFolders = query.isBlank() && currentFolder == null && scope == Scope.FOLDERS.ordinal
     val atRoot = query.isBlank() && currentFolder == null
 
-    val selectedVideos = all.filter { it.id in selected }
+    val selectedVideos = remember(all, selected) { all.filter { it.id in selected } }
     CollapsingHeader(header = { Column {
         if (selecting) {
             SelectionBar(
@@ -524,10 +524,12 @@ private fun VideoGallery(
     val useFixed = layout == Layout.GRID && fixed > 0
     val gridState = rememberLazyGridState()
     val staggeredState = rememberLazyStaggeredGridState()
-    val first by remember(masonry) {
+    // Derive only the pinned title, so scrolling within a section doesn't recompose the gallery every frame.
+    val pinned by remember(masonry, titleAt) {
         derivedStateOf {
-            if (masonry) staggeredState.firstVisibleItemIndex to staggeredState.firstVisibleItemScrollOffset
-            else gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+            val index = if (masonry) staggeredState.firstVisibleItemIndex else gridState.firstVisibleItemIndex
+            val scrolled = if (masonry) staggeredState.firstVisibleItemScrollOffset else gridState.firstVisibleItemScrollOffset
+            if (index > 0 || scrolled > 0) titleAt.getOrNull(index).orEmpty() else ""
         }
     }
 
@@ -542,8 +544,8 @@ private fun VideoGallery(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 groups.forEach { (title, list) ->
-                    if (title.isNotEmpty()) item(key = "h:$title", span = StaggeredGridItemSpan.FullLine) { SectionHeader(title) }
-                    staggeredItems(list, key = { it.id }) { tile(it, true) }
+                    if (title.isNotEmpty()) item(key = "h:$title", contentType = "header", span = StaggeredGridItemSpan.FullLine) { SectionHeader(title) }
+                    staggeredItems(list, key = { it.id }, contentType = { "video" }) { tile(it, true) }
                 }
             }
         } else {
@@ -556,14 +558,12 @@ private fun VideoGallery(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 groups.forEach { (title, list) ->
-                    if (title.isNotEmpty()) item(key = "h:$title", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(title) }
-                    items(list, key = { it.id }) { tile(it, false) }
+                    if (title.isNotEmpty()) item(key = "h:$title", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(title) }
+                    items(list, key = { it.id }, contentType = { "video" }) { tile(it, false) }
                 }
             }
         }
-        val (index, scrolled) = first
-        val pinned = titleAt.getOrNull(index).orEmpty()
-        if (Settings.stickySections.value && pinned.isNotEmpty() && (index > 0 || scrolled > 0)) {
+        if (Settings.stickySections.value && pinned.isNotEmpty()) {
             SectionHeader(
                 pinned,
                 Modifier.offset { IntOffset(0, barBottom()) }.fillMaxWidth().background(Aether.Oled)

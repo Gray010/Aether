@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
@@ -363,9 +364,10 @@ fun PlayerScreen(
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                Text(formatDuration(position), color = Aether.Text, fontSize = AetherText.Label, fontWeight = FontWeight.Medium)
-                                SeekBar(
-                                    fraction = if (state.durationMs > 0) position.toFloat() / state.durationMs else 0f,
+                                // Own scope: the 4 Hz clock redraws only the time and the line, not every control.
+                                SeekRow(
+                                    position = { position },
+                                    durationMs = state.durationMs,
                                     onSeek = {
                                         scrubbing = true
                                         position = (it * state.durationMs).toLong()
@@ -375,10 +377,6 @@ fun PlayerScreen(
                                         engine.seekTo(position)
                                         scrubbing = false
                                     },
-                                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                                    color = Color.White,
-                                    height = 48.dp,
-                                    label = { formatDuration((it * state.durationMs).toLong()) },
                                 )
                                 Text(formatDuration(state.durationMs), color = Aether.Text, fontSize = AetherText.Label, fontWeight = FontWeight.Medium)
                                 if (onFullscreen != null) {
@@ -443,6 +441,21 @@ fun PlayerScreen(
  * frame, a soft glow just inside the rim and a brighter top edge make it read as glass. No accent colour.
  * Drawn once per size via drawWithCache; no drop shadow.
  */
+@Composable
+private fun RowScope.SeekRow(position: () -> Long, durationMs: Long, onSeek: (Float) -> Unit, onSeekEnd: () -> Unit) {
+    val now = position()
+    Text(formatDuration(now), color = Aether.Text, fontSize = AetherText.Label, fontWeight = FontWeight.Medium)
+    SeekBar(
+        fraction = if (durationMs > 0) now.toFloat() / durationMs else 0f,
+        onSeek = onSeek,
+        onSeekEnd = onSeekEnd,
+        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+        color = Color.White,
+        height = 48.dp,
+        label = { formatDuration((it * durationMs).toLong()) },
+    )
+}
+
 private fun Modifier.glass(strength: Float, shape: Shape, primary: Boolean = false): Modifier {
     val k = strength / 0.18f // 0.18 is the default strength, which gives the reference look
     val glow = if (primary) 0.16f else 0.10f
