@@ -461,7 +461,7 @@ private fun Modifier.glass(strength: Float, shape: Shape, primary: Boolean = fal
     val glow = if (primary) 0.16f else 0.10f
     return this
         .clip(shape)
-        .background(Color(0xFF0E1014).copy(alpha = (0.40f * k).coerceIn(0.15f, 0.9f)))
+        .background(Aether.Glass.copy(alpha = (0.40f * k).coerceIn(0.15f, 0.9f)))
         .drawWithCache {
             // Both glass shapes are fully rounded (circle, 50% pill), so a round rect with r = h/2 traces them.
             val corner = CornerRadius(size.minDimension / 2)

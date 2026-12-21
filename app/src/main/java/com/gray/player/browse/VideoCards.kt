@@ -99,7 +99,7 @@ fun Thumbnail(
         }
         if (Settings.lengthBadge.value && video.durationMs > 0) {
             Text(
-                formatDuration(video.durationMs), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium,
+                formatDuration(video.durationMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(5.dp))
                     .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 1.dp),
             )
@@ -153,9 +153,9 @@ fun ParentLabel(parent: String) {
 }
 
 @Composable
-internal fun MoreButton(onClick: () -> Unit) {
+internal fun MoreButton(onClick: () -> Unit, label: String = "More") {
     IconButton(onClick = onClick, modifier = Modifier.size(maxOf(iconSize(30), 48.dp))) {
-        Icon(Icons.Filled.MoreVert, "More", tint = Aether.Sub, modifier = Modifier.size(iconSize(18)))
+        Icon(Icons.Filled.MoreVert, label, tint = Aether.Sub, modifier = Modifier.size(iconSize(18)))
     }
 }
 
@@ -183,7 +183,7 @@ fun VideoTile(
             Thumbnail(video, progress, Modifier.fillMaxWidth(), selected = selected, original = original)
             if (labels == "Overlay") {
                 Text(
-                    title, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
+                    title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                     maxLines = Settings.titleLines.value, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
@@ -193,7 +193,7 @@ fun VideoTile(
             if (labels != "Below") {
                 // No label row to hold ⋮, so it sits on the thumbnail's corner.
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))) {
-                    MoreButton(onMore)
+                    MoreButton(onMore, "More options for $title")
                 }
             }
         }
@@ -206,7 +206,7 @@ fun VideoTile(
                     maxLines = Settings.titleLines.value,
                     label = location,
                 )
-                MoreButton(onMore)
+                MoreButton(onMore, "More options for $title")
             }
         } else if (location != null) {
             Box(Modifier.padding(start = if (cards) 10.dp else 2.dp, top = 6.dp, bottom = if (cards) 8.dp else 0.dp)) { ParentLabel(location) }
@@ -241,7 +241,7 @@ fun VideoRow(
             maxLines = 2,
             label = location,
         )
-        MoreButton(onMore)
+        MoreButton(onMore, "More options for ${video.name}")
     }
 }
 
@@ -278,7 +278,7 @@ fun FolderTile(folder: Folder, hidden: Boolean, unwatched: Int, onClick: () -> U
                 Modifier.weight(1f),
                 label = if (Settings.showParent.value) folder.parent else null,
             )
-            MoreButton(onMore)
+            MoreButton(onMore, "More options for ${folder.name}")
         }
     }
 }
@@ -345,6 +345,6 @@ fun FolderRow(folder: Folder, hidden: Boolean, unwatched: Int, onClick: () -> Un
             Modifier.weight(1f),
             label = if (Settings.showParent.value) folder.parent else null,
         )
-        MoreButton(onMore)
+        MoreButton(onMore, "More options for ${folder.name}")
     }
 }

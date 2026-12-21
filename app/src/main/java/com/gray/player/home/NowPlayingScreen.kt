@@ -182,7 +182,7 @@ fun NowPlayingScreen(
                             "Load more", color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(Color(0xFF0E1014).copy(alpha = 0.40f))
+                                .background(Aether.Glass.copy(alpha = 0.40f))
                                 .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f))), RoundedCornerShape(50))
                                 .clickable { shownCount += PAGE }
                                 .padding(horizontal = 24.dp, vertical = 12.dp),

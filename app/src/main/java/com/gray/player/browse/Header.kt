@@ -91,7 +91,7 @@ fun StoragePill() {
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-                Text(text, color = Aether.Sub, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(text, color = Aether.Sub, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 

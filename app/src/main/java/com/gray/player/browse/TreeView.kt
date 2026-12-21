@@ -224,6 +224,6 @@ private fun FileRow(video: Video, depth: Int, selected: Boolean, onClick: () -> 
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
         Text(Formatter.formatShortFileSize(context, video.size), color = Aether.Dim, fontSize = 12.sp)
-        MoreButton(onMore)
+        MoreButton(onMore, "More options for ${video.name}")
     }
 }

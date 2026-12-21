@@ -260,7 +260,7 @@ private fun LazyListScope.resetItems(context: android.content.Context, store: St
                 Toast.makeText(context, "Auto memory cleared", Toast.LENGTH_SHORT).show()
             }
         }
-        item { Action("Reset all settings", "Back to the defaults", color = Color(0xFFF87171)) { onResetAll() } }
+        item { Action("Reset all settings", "Back to the defaults", color = Aether.Danger) { onResetAll() } }
 }
 
 private fun fmt(f: Float) = "%.2f".format(java.util.Locale.US, f).trimEnd('0').trimEnd('.')

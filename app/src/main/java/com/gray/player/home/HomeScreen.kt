@@ -175,8 +175,9 @@ private fun Section(label: String, hint: String, onHint: (() -> Unit)? = null) {
         Text(
             hint,
             color = if (onHint != null) Aether.Indigo else Aether.Dim,
-            fontSize = 11.sp,
-            modifier = if (onHint != null) Modifier.clickable(onClick = onHint) else Modifier,
+            fontSize = 12.sp,
+            // Padding inside the click area so the link is a real tap target, not just its text.
+            modifier = if (onHint != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onHint).padding(horizontal = 8.dp, vertical = 10.dp) else Modifier,
         )
     }
 }

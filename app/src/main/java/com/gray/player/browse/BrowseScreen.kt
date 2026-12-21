@@ -288,7 +288,7 @@ fun BrowseScreen(
             title = { Text(if (list.size == 1) "Delete this video?" else "Delete ${list.size} videos?") },
             text = { Text("They go to the phone's trash, where you can restore them for 30 days.") },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = null; actions.delete(list) }) { Text("Delete", color = Color(0xFFF87171)) }
+                TextButton(onClick = { confirmDelete = null; actions.delete(list) }) { Text("Delete", color = Aether.Danger) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
             containerColor = Aether.Card,
@@ -314,7 +314,7 @@ private fun SelectionBar(
         TextButton(onClick = onSelectAll) { Text("All", color = Aether.Indigo) }
         IconButton(onClick = onFavorite) { Icon(Icons.Filled.Favorite, "Favorite", tint = Aether.Text) }
         IconButton(onClick = onShare) { Icon(Icons.Filled.Share, "Share", tint = Aether.Text) }
-        IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete", tint = Color(0xFFF87171)) }
+        IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete", tint = Aether.Danger) }
     }
 }
 

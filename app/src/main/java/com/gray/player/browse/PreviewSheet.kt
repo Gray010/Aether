@@ -174,7 +174,7 @@ fun PreviewSheet(
             Row(Modifier.padding(top = 8.dp)) {
                 TextButton(onClick = onSelect) { Text("Select", color = Aether.Text) }
                 TextButton(onClick = onRename) { Text("Rename", color = Aether.Text) }
-                TextButton(onClick = onDelete) { Text("Delete", color = Color(0xFFF87171)) }
+                TextButton(onClick = onDelete) { Text("Delete", color = Aether.Danger) }
             }
             Spacer(Modifier.height(16.dp))
         }
