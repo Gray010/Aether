@@ -1,6 +1,10 @@
 package com.gray.player
 
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
@@ -93,14 +97,29 @@ fun AppTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** Small uppercase section heading, e.g. "RECENTLY ADDED". */
+@OptIn(ExperimentalTextApi::class)
+private fun bold(res: Int) = FontFamily(Font(res, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+
+private val slab by lazy { bold(R.font.roboto_slab) }
+val Condensed by lazy { bold(R.font.roboto_condensed) }
+
+/** The font of screen titles and section headings, set by "Title font"; always used at weight 700. */
+val titleFont: FontFamily
+    get() = when (Settings.titleFont.value) {
+        "Slab" -> slab
+        "Condensed" -> Condensed
+        else -> FontFamily.Default
+    }
+
+/** Section heading, e.g. "Recently added". */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        color = Aether.Sub,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
+        color = Aether.Text,
+        fontSize = Settings.sectionSize.value.sp,
+        fontFamily = titleFont,
+        fontWeight = FontWeight.Bold,
         modifier = modifier.semantics { heading() },
     )
 }

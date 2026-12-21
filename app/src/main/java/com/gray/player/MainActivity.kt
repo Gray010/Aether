@@ -27,7 +27,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.style.TextOverflow
 import com.gray.player.browse.formatDuration
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -50,7 +54,6 @@ import com.gray.player.browse.BrowseScreen
 import com.gray.player.data.Video
 import com.gray.player.home.HomeScreen
 import com.gray.player.home.NowPlayingScreen
-import com.gray.player.home.WebScreen
 import com.gray.player.settings.SettingsScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings as SettingsIcon
@@ -111,8 +114,6 @@ class MainActivity : ComponentActivity() {
         ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
     }
 }
-
-private enum class Tab(val label: String) { HOME("Home"), FILES("Files"), PLAYER("Player"), WEB("Web"), SETTINGS("Settings") }
 
 @Composable
 private fun AetherApp(app: App, controller: PlaybackController) {
@@ -176,40 +177,12 @@ private fun AetherApp(app: App, controller: PlaybackController) {
     Scaffold(
         containerColor = Aether.Oled,
         bottomBar = {
-            NavigationBar(containerColor = Aether.Oled, tonalElevation = 0.dp) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { if (tab == t && t == Tab.FILES) folderId = null else tab = t },
-                        icon = {
-                            Icon(
-                                when (t) {
-                                    Tab.HOME -> AppIcons.Home
-                                    Tab.FILES -> AppIcons.Folder
-                                    Tab.PLAYER -> AppIcons.Play
-                                    Tab.WEB -> AppIcons.Web
-                                    Tab.SETTINGS -> Icons.Filled.SettingsIcon
-                                },
-                                null,
-                                modifier = Modifier.size(iconSize(24)),
-                            )
-                        },
-                        label = { Text(t.label, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Aether.Text,
-                            selectedTextColor = Aether.Text,
-                            indicatorColor = Aether.Pill,
-                            unselectedIconColor = Aether.Sub,
-                            unselectedTextColor = Aether.Sub,
-                        ),
-                    )
-                }
-            }
+            AetherNavBar(tab, onSelect = { if (tab == it && it == Tab.FILES) folderId = null else tab = it })
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onFolder = openFolder, onAllFolders = { folderId = null; tab = Tab.FILES })
+                Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onStartOver = { play(it, true) }, onFolder = openFolder, onAllFolders = { folderId = null; tab = Tab.FILES })
                 Tab.FILES -> BrowseScreen(
                     app.repository, app.store, folderId, onFolder = { folderId = it }, onOpen = onOpen,
                     servers = app.servers, onPlayLink = { uri, name -> controller.load(uri, name); fullscreen = true },
@@ -220,7 +193,6 @@ private fun AetherApp(app: App, controller: PlaybackController) {
                         controller.load(Uri.parse(link), link.substringBefore('?').trimEnd('/').substringAfterLast('/').ifBlank { link })
                     },
                 )
-                Tab.WEB -> WebScreen(app.repository, app.store, onFolder = openFolder, onOpen = onOpen)
                 Tab.SETTINGS -> SettingsScreen(app.store)
             }
         }

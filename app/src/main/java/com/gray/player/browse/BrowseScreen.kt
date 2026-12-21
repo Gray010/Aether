@@ -57,6 +57,15 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
+import com.gray.player.iconSize
+import com.gray.player.titleFont
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -91,6 +100,8 @@ import com.gray.player.data.VideoRepository
 
 private val Layout.listLike get() = this == Layout.LIST || this == Layout.TREE
 
+private val layouts = listOf(Layout.GRID to "Grid", Layout.LIST to "List", Layout.BIG to "Big", Layout.TREE to "Tree")
+
 private enum class Scope(val label: String) { FOLDERS("Folders"), ALL("All videos"), FAVORITES("Favorites"), NETWORK("Network") }
 
 /** The Files tab: folders, all videos and favorites, with search, layouts and sort. */
@@ -114,6 +125,9 @@ fun BrowseScreen(
 
     var scope by rememberSaveable { mutableIntStateOf(Scope.FOLDERS.ordinal) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val searchStyle = Settings.searchStyle.value
+    val floating = searchStyle == "Floating"
     val showHidden = Settings.showHidden.value
     var sheet by remember { mutableStateOf<Video?>(null) }
     var renaming by remember { mutableStateOf<Video?>(null) }
@@ -168,9 +182,13 @@ fun BrowseScreen(
             title = currentFolder?.name ?: "Files",
             icon = AppIcons.Folder,
             onBack = if (currentFolder != null) ({ onFolder(null) }) else null,
-        )
+        ) {
+            if (searchStyle == "Icon") IconButton(onClick = { if (searchOpen) query = ""; searchOpen = !searchOpen }) {
+                Icon(Icons.Filled.Search, "Search", tint = Aether.Text, modifier = Modifier.size(iconSize(24)))
+            }
+        }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SearchField(query, onChange = { query = it })
+            if (searchStyle == "Field" || searchOpen) SearchField(query, onChange = { query = it }, autoFocus = searchStyle != "Field")
             if (Settings.showPathBar.value) Text(
                 "/storage/emulated/0/" + (currentFolder?.path ?: ""),
                 color = Aether.Dim,
@@ -182,20 +200,22 @@ fun BrowseScreen(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PillText("${if (showFolders) folders.size else shown.size} items")
-                Spacer(Modifier.weight(1f))
-                Segmented(
-                    options = listOf("Grid", "List", "Big", "Tree"),
-                    selected = listOf(Layout.GRID, Layout.LIST, Layout.BIG, Layout.TREE).indexOf(layout),
-                    onSelect = { store.setLayout(listOf(Layout.GRID, Layout.LIST, Layout.BIG, Layout.TREE)[it]) },
-                )
-                Spacer(Modifier.weight(1f))
-                SortMenu(sort, descending, store::setSort, showHidden, onToggleHidden = { Settings.showHidden.value = !showHidden })
+                if (!floating) {
+                    Spacer(Modifier.weight(1f))
+                    Segmented(
+                        options = layouts.map { it.second },
+                        selected = layouts.indexOfFirst { it.first == layout },
+                        onSelect = { Settings.look.value = "Custom"; store.setLayout(layouts[it].first) },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    SortMenu(sort, descending, store::setSort, showHidden, onToggleHidden = { Settings.showHidden.value = !showHidden })
+                }
             }
             if (atRoot) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Scope.entries.forEach { s ->
-                        ScopeChip(s.label, scope == s.ordinal) { scope = s.ordinal }
-                    }
+                if (Settings.scopeStyle.value == "Tabs") {
+                    ScopeTabs(scope) { scope = it }
+                } else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Scope.entries.forEach { s -> Chip(s.label, scope == s.ordinal, onClick = { scope = s.ordinal }) }
                 }
             }
         }
@@ -204,6 +224,8 @@ fun BrowseScreen(
         val side = Settings.sideMargin.value.dp
         val gapX = Settings.gapAcross.value.dp
         val gapY = if (layout.listLike) 10.dp else Settings.gapDown.value.dp
+        val bottom = if (floating) 96.dp else 32.dp
+        Box(Modifier.fillMaxSize()) {
         val folderColumns = when (layout) {
             Layout.LIST, Layout.TREE -> GridCells.Adaptive(400.dp)
             Layout.GRID -> Settings.folderColumns.value.let { if (it > 0) GridCells.Fixed(it) else GridCells.Adaptive(Settings.tileMinWidth.value.dp) }
@@ -223,7 +245,7 @@ fun BrowseScreen(
             )
             showFolders -> LazyVerticalGrid(
                 columns = folderColumns,
-                contentPadding = PaddingValues(start = side, end = side, top = top, bottom = 24.dp),
+                contentPadding = PaddingValues(start = side, end = side, top = top, bottom = bottom),
                 horizontalArrangement = Arrangement.spacedBy(gapX),
                 verticalArrangement = Arrangement.spacedBy(gapY),
                 modifier = Modifier.fillMaxSize(),
@@ -247,7 +269,7 @@ fun BrowseScreen(
                     color = Aether.Sub,
                 )
             }
-            else -> VideoGallery(shown, layout, PaddingValues(start = side, end = side, top = top, bottom = 32.dp), gapX, gapY, barBottom) { video, original ->
+            else -> VideoGallery(shown, layout, PaddingValues(start = side, end = side, top = top, bottom = bottom), gapX, gapY, barBottom) { video, original ->
                 val isSelected = if (selecting) video.id in selected else null
                 val toggle = { selected = if (video.id in selected) selected - video.id else selected + video.id }
                 val click = { if (selecting) toggle() else onOpen(video) }
@@ -260,6 +282,14 @@ fun BrowseScreen(
                     VideoTile(video, progress[video.key], isSelected, onClick = click, onLongClick = hold, onMore = { sheet = video }, original = original, location = location)
                 }
             }
+        }
+        if (floating && !selecting) FloatingBar(
+            onSearch = { searchOpen = !searchOpen; if (!searchOpen) query = "" },
+            sort = sort, descending = descending, onSort = store::setSort, showHidden = showHidden,
+            onToggleHidden = { Settings.showHidden.value = !showHidden }, layout = layout,
+            onLayout = { Settings.look.value = "Custom"; store.setLayout(it) },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
         }
     }
 
@@ -361,7 +391,9 @@ private fun FolderItem(
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+internal fun SearchField(query: String, onChange: (String) -> Unit, autoFocus: Boolean = false) {
+    val focus = remember { FocusRequester() }
+    if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier.fillMaxWidth().height(46.dp).clip(shape).background(Aether.Card).border(1.dp, Aether.Border, shape)
@@ -376,7 +408,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             singleLine = true,
             textStyle = TextStyle(color = Aether.Text, fontSize = 14.sp),
             cursorBrush = SolidColor(Aether.Indigo),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).focusRequester(focus),
             decorationBox = { field ->
                 if (query.isEmpty()) Text("Search", color = Aether.Dim, fontSize = 14.sp)
                 field()
@@ -394,32 +426,78 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
         Modifier.clip(RoundedCornerShape(10.dp)).background(Aether.Card).border(1.dp, Aether.Border, RoundedCornerShape(10.dp)).padding(3.dp),
     ) {
         options.forEachIndexed { i, label ->
-            Text(
-                label,
-                color = if (i == selected) Aether.Text else Aether.Sub,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp))
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (i == selected) Aether.Hover else Aether.Card)
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+                    .clickable { onSelect(i) }.padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (i == selected) Aether.Text else Aether.Sub, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
         }
     }
 }
 
 @Composable
-private fun ScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        color = if (selected) Aether.Text else Aether.Sub,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Aether.Hover else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+internal fun ScopeTabs(selected: Int, onSelect: (Int) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth()) {
+            Scope.entries.forEach { s ->
+                val on = selected == s.ordinal
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp).selectable(on, role = Role.Tab) { onSelect(s.ordinal) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(s.label.removeSuffix(" videos"), color = if (on) Aether.Text else Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    if (on) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(Aether.Indigo))
+                }
+            }
+        }
+        HorizontalDivider(color = Aether.BorderHi)
+    }
+}
+
+/** Search, sort and layout in a pill pinned to the bottom of the screen. */
+@Composable
+internal fun FloatingBar(
+    onSearch: () -> Unit,
+    sort: SortBy,
+    descending: Boolean,
+    onSort: (SortBy) -> Unit,
+    showHidden: Boolean,
+    onToggleHidden: () -> Unit,
+    layout: Layout,
+    onLayout: (Layout) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var layoutMenu by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        modifier.padding(bottom = 12.dp).shadow(12.dp, shape).clip(shape).background(Aether.Pill).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onSearch).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Search, null, tint = Aether.Text, modifier = Modifier.size(iconSize(20)))
+            Spacer(Modifier.width(8.dp))
+            Text("Search", color = Aether.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+        SortMenu(sort, descending, onSort, showHidden, onToggleHidden)
+        Box {
+            IconButton(onClick = { layoutMenu = true }) { Icon(AppIcons.GridView, "Layout", tint = Aether.Text, modifier = Modifier.size(iconSize(20))) }
+            DropdownMenu(expanded = layoutMenu, onDismissRequest = { layoutMenu = false }) {
+                layouts.forEach { (l, name) ->
+                    DropdownMenuItem(
+                        text = { Text(name) },
+                        leadingIcon = { if (l == layout) Icon(Icons.Filled.Check, null) },
+                        onClick = { layoutMenu = false; onLayout(l) },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -440,14 +518,15 @@ private fun SortMenu(
         }
     }
     Box {
-        Text(
-            "${label(sort)} ${if (descending) "↓" else "↑"}",
-            color = Aether.Sub,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Aether.Pill)
-                .clickable { open = true }.padding(horizontal = 12.dp, vertical = 8.dp),
-        )
+        Box(Modifier.heightIn(min = 48.dp).clickable { open = true }.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Text(
+                "${label(sort)} ${if (descending) "↓" else "↑"}",
+                color = Aether.Sub,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Aether.Pill).padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             SortBy.entries.forEach { s ->
                 DropdownMenuItem(
@@ -576,7 +655,7 @@ private fun VideoGallery(
 @Composable
 private fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
-        title, color = Aether.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+        title, color = Aether.Text, fontSize = 15.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold,
         modifier = modifier.padding(top = 4.dp, bottom = 12.dp).semantics { heading() },
     )
 }

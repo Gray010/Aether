@@ -37,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.gray.player.Aether
+import com.gray.player.Condensed
 import com.gray.player.iconSize
 import com.gray.player.Settings
 import com.gray.player.data.Folder
@@ -66,13 +69,14 @@ fun Thumbnail(
     radius: Dp = Settings.cornerRadius.value.dp,
     selected: Boolean? = null,
     original: Boolean = false,
+    ratio: Float? = null,
 ) {
     val watched = progress?.watched == true
     val shape = RoundedCornerShape(radius)
     val fit = Settings.thumbFit.value == "Fit"
     Box(
         modifier
-            .aspectRatio(Settings.thumbRatio(video.width, video.height, original))
+            .aspectRatio(ratio ?: Settings.thumbRatio(video.width, video.height, original))
             .clip(shape)
             .background(if (fit) Color.Black else Aether.Card)
             .border(if (selected == true) 2.dp else 1.dp, if (selected == true) Aether.Indigo else Aether.Border, shape),
@@ -83,17 +87,17 @@ fun Thumbnail(
                 model = Thumb(video.uri),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(18.dp).alpha(0.55f),
+                modifier = Modifier.fillMaxSize().blur(Settings.thumbBlur.value.dp).alpha(0.55f),
             )
         }
         AsyncImage(
             model = Thumb(video.uri),
             contentDescription = null,
             contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().alpha(if (watched && Settings.dimWatched.value) 0.3f else 1f),
+            modifier = Modifier.fillMaxSize().alpha(if (watched && Settings.dimWatched.value) Settings.dimAlpha.value else 1f),
         )
         if (Settings.showResumeBar.value && progress != null && !watched && progress.fraction > 0.01f) {
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.5.dp).background(Color.White.copy(alpha = 0.2f))) {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Settings.resumeBarHeight.value.dp).background(Color.White.copy(alpha = 0.2f))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(progress.fraction).background(Aether.Indigo))
             }
         }
@@ -102,6 +106,13 @@ fun Thumbnail(
                 formatDuration(video.durationMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(5.dp))
                     .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+        }
+        if (selected == null && Settings.newMarker.value == "Tag" && isNew(video, progress)) {
+            Text(
+                "NEW", color = Aether.Oled, fontSize = 12.sp, fontFamily = Condensed, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp))
+                    .background(Aether.Indigo).padding(horizontal = 6.dp, vertical = 3.dp),
             )
         }
         if (selected != null) {
@@ -117,39 +128,44 @@ fun Thumbnail(
     }
 }
 
+fun isNew(video: Video, progress: Progress?) =
+    progress == null && System.currentTimeMillis() - video.dateAdded < Settings.newDays.value * DateUtils.DAY_IN_MILLIS
+
+/** "New · 12:04 · 1080p · 1.2 GB": what is shown after the marker follows the "Details" setting. */
 fun videoMeta(video: Video, progress: Progress?, sizeText: String): AnnotatedString = buildAnnotatedString {
-    val isNew = progress == null && System.currentTimeMillis() - video.dateAdded < Settings.newDays.value * DateUtils.DAY_IN_MILLIS
-    when {
-        !Settings.showLabels.value -> Unit
-        progress?.watched == true -> append("Watched • ")
-        isNew -> withStyle(SpanStyle(color = Aether.Indigo)) { append("New • ") }
+    val details = when (Settings.tileDetails.value) {
+        "Full" -> listOfNotNull(formatDuration(video.durationMs).takeIf { video.durationMs > 0 }, video.quality, sizeText)
+        "Short" -> listOfNotNull(formatDuration(video.durationMs).takeIf { video.durationMs > 0 })
+        else -> emptyList()
     }
-    append(
-        listOfNotNull(
-            formatDuration(video.durationMs).takeIf { video.durationMs > 0 },
-            video.quality,
-            sizeText,
-        ).joinToString(" • "),
-    )
+    val showNew = Settings.newMarker.value == "Text" && isNew(video, progress)
+    if (Settings.showLabels.value) when {
+        progress?.watched == true -> append("Watched")
+        showNew -> withStyle(SpanStyle(color = Aether.Indigo)) { append("New") }
+    }
+    if (length > 0 && details.isNotEmpty()) append(" \u00B7 ")
+    append(details.joinToString(" \u00B7 "))
 }
 
 @Composable
 private fun TitleAndMeta(title: String, meta: AnnotatedString, modifier: Modifier, maxLines: Int = 1, label: String? = null) {
     Column(modifier) {
         Text(
-            title, color = Aether.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            title, color = Aether.Text, fontSize = Settings.nameSize.value.sp, fontWeight = FontWeight.Medium,
             maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         )
         if (label != null) ParentLabel(label)
-        Spacer(Modifier.height(2.dp))
-        Text(meta, color = Aether.Sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (meta.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(meta, color = Aether.Sub, fontSize = Settings.metaSize.value.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
 /** The folder a folder lives in, shown under its name. */
 @Composable
 fun ParentLabel(parent: String) {
-    Text("in $parent", color = Aether.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text("in $parent", color = Aether.Dim, fontSize = Settings.metaSize.value.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -166,21 +182,25 @@ fun VideoTile(
     progress: Progress?,
     selected: Boolean?,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onMore: () -> Unit,
+    onLongClick: () -> Unit = {},
+    onMore: (() -> Unit)? = null,
     original: Boolean = false,
     location: String? = null,
+    ratio: Float? = null,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val cards = Settings.galleryStyle.value == "Cards"
     val labels = Settings.labels.value
     val title = video.name.substringBeforeLast('.')
+    val inset = if (cards) Settings.cardPadding.value.dp else 2.dp
     Column(
-        Modifier.clip(TileShape).then(if (cards) Modifier.background(Aether.Card) else Modifier)
+        modifier.clip(TileShape).then(if (cards) Modifier.background(Aether.Card) else Modifier)
+            .then(if (labels == "Hidden") Modifier.semantics { contentDescription = title } else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Box {
-            Thumbnail(video, progress, Modifier.fillMaxWidth(), selected = selected, original = original)
+            Thumbnail(video, progress, Modifier.fillMaxWidth(), selected = selected, original = original, ratio = ratio)
             if (labels == "Overlay") {
                 Text(
                     title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
@@ -190,7 +210,7 @@ fun VideoTile(
                         .padding(start = 8.dp, end = 48.dp, top = 14.dp, bottom = 8.dp),
                 )
             }
-            if (labels != "Below") {
+            if (labels != "Below" && onMore != null) {
                 // No label row to hold ⋮, so it sits on the thumbnail's corner.
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))) {
                     MoreButton(onMore, "More options for $title")
@@ -198,7 +218,7 @@ fun VideoTile(
             }
         }
         if (labels == "Below") {
-            Row(Modifier.padding(start = if (cards) 10.dp else 2.dp, top = 8.dp, bottom = if (cards) 8.dp else 0.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.padding(start = inset, top = 8.dp, bottom = if (cards) 8.dp else 0.dp), verticalAlignment = Alignment.Top) {
                 TitleAndMeta(
                     title,
                     videoMeta(video, progress, Formatter.formatShortFileSize(context, video.size)),
@@ -206,10 +226,10 @@ fun VideoTile(
                     maxLines = Settings.titleLines.value,
                     label = location,
                 )
-                MoreButton(onMore, "More options for $title")
+                if (onMore != null) MoreButton(onMore, "More options for $title")
             }
         } else if (location != null) {
-            Box(Modifier.padding(start = if (cards) 10.dp else 2.dp, top = 6.dp, bottom = if (cards) 8.dp else 0.dp)) { ParentLabel(location) }
+            Box(Modifier.padding(start = inset, top = 6.dp, bottom = if (cards) 8.dp else 0.dp)) { ParentLabel(location) }
         }
     }
 }
@@ -229,16 +249,16 @@ fun VideoRow(
     Row(
         Modifier.fillMaxWidth().clip(CardShape).background(if (selected == true) Aether.Hover else Aether.Card)
             .border(1.dp, Aether.Border, CardShape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(10.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(Settings.cardPadding.value.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Thumbnail(video, progress, Modifier.width(96.dp), radius = 10.dp, selected = selected)
+        Thumbnail(video, progress, Modifier.width(Settings.listThumbWidth.value.dp), radius = minOf(Settings.cornerRadius.value, 10).dp, selected = selected)
         Spacer(Modifier.width(12.dp))
         TitleAndMeta(
             video.name.substringBeforeLast('.'),
             videoMeta(video, progress, Formatter.formatShortFileSize(context, video.size)),
             Modifier.weight(1f),
-            maxLines = 2,
+            maxLines = Settings.titleLines.value,
             label = location,
         )
         MoreButton(onMore, "More options for ${video.name}")
@@ -258,17 +278,25 @@ fun FolderIconBox(folder: Folder, size: Dp, iconSize: Dp, radius: Dp = 11.dp) {
 }
 
 fun folderMeta(folder: Folder, sizeText: String, unwatched: Int, hidden: Boolean): AnnotatedString = buildAnnotatedString {
-    append("${folder.videos.size} ${if (folder.videos.size == 1) "video" else "videos"} • $sizeText")
-    if (unwatched > 0) append(" • $unwatched new")
-    if (hidden) append(" • hidden")
+    append("${folder.videos.size} ${if (folder.videos.size == 1) "video" else "videos"}")
+    if (Settings.tileDetails.value == "Full") append(" \u00B7 $sizeText")
+    if (unwatched > 0) append(" \u00B7 $unwatched new")
+    if (hidden) append(" \u00B7 hidden")
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FolderTile(folder: Folder, hidden: Boolean, unwatched: Int, onClick: () -> Unit, onMore: () -> Unit) {
+fun FolderTile(
+    folder: Folder,
+    hidden: Boolean,
+    unwatched: Int,
+    onClick: () -> Unit,
+    onMore: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     Column(
-        Modifier.clip(TileShape).combinedClickable(onClick = onClick, onLongClick = onMore).alpha(if (hidden) 0.45f else 1f),
+        modifier.clip(TileShape).combinedClickable(onClick = onClick, onLongClick = onMore).alpha(if (hidden) 0.45f else 1f),
     ) {
         FolderArt(folder)
         Row(Modifier.padding(start = 2.dp, top = 8.dp), verticalAlignment = Alignment.Top) {
@@ -278,20 +306,20 @@ fun FolderTile(folder: Folder, hidden: Boolean, unwatched: Int, onClick: () -> U
                 Modifier.weight(1f),
                 label = if (Settings.showParent.value) folder.parent else null,
             )
-            MoreButton(onMore, "More options for ${folder.name}")
+            if (onMore != null) MoreButton(onMore, "More options for ${folder.name}")
         }
     }
 }
 
 /** A folder's picture, in the style picked in Settings: icon, cover, stack of covers, or a 2×2 mosaic. */
 @Composable
-private fun FolderArt(folder: Folder) {
+fun FolderArt(folder: Folder) {
     val style = Settings.folderStyle.value
     val tile = Modifier.fillMaxWidth().aspectRatio(Settings.folderRatio).clip(TileShape).background(Aether.Card)
         .border(1.dp, Aether.Border, TileShape)
     val badge = @Composable { m: Modifier ->
         Box(m.padding(6.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(5.dp)) {
-            Icon(AppIcons.Folder, null, tint = Aether.folderColor(folder.name), modifier = Modifier.size(iconSize(16)))
+            Icon(AppIcons.Folder, null, tint = Aether.folderColor(folder.name), modifier = Modifier.size(iconSize(Settings.folderBadge.value)))
         }
     }
     when (style) {
@@ -300,10 +328,10 @@ private fun FolderArt(folder: Folder) {
                 // Two cards peeking out behind the cover, like a stack of clips.
                 Box(Modifier.fillMaxWidth().aspectRatio(Settings.folderRatio)) {
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth(0.84f).height(12.dp).clip(TileShape).background(Aether.Pill))
-                    Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).fillMaxWidth(0.92f).height(12.dp).clip(TileShape).background(Aether.Hover))
+                    Box(Modifier.align(Alignment.TopCenter).padding(top = (Settings.stackPeek.value / 2).dp).fillMaxWidth(0.92f).height(12.dp).clip(TileShape).background(Aether.Hover))
                 }
             }
-            Box(Modifier.padding(top = if (style == "Stack") 10.dp else 0.dp).then(tile)) {
+            Box(Modifier.padding(top = if (style == "Stack") Settings.stackPeek.value.dp else 0.dp).then(tile)) {
                 AsyncImage(Thumb(folder.latest.uri), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 badge(Modifier.align(Alignment.BottomStart))
             }
@@ -330,11 +358,11 @@ private fun FolderArt(folder: Folder) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FolderRow(folder: Folder, hidden: Boolean, unwatched: Int, onClick: () -> Unit, onMore: () -> Unit) {
+fun FolderRow(folder: Folder, hidden: Boolean, unwatched: Int, onClick: () -> Unit, onMore: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().clip(CardShape).background(Aether.Card).border(1.dp, Aether.Border, CardShape)
-            .combinedClickable(onClick = onClick, onLongClick = onMore).alpha(if (hidden) 0.45f else 1f).padding(10.dp),
+        modifier.fillMaxWidth().clip(CardShape).background(Aether.Card).border(1.dp, Aether.Border, CardShape)
+            .combinedClickable(onClick = onClick, onLongClick = onMore).alpha(if (hidden) 0.45f else 1f).padding(Settings.cardPadding.value.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FolderIconBox(folder, iconSize(44), iconSize(24))
@@ -345,6 +373,6 @@ fun FolderRow(folder: Folder, hidden: Boolean, unwatched: Int, onClick: () -> Un
             Modifier.weight(1f),
             label = if (Settings.showParent.value) folder.parent else null,
         )
-        MoreButton(onMore, "More options for ${folder.name}")
+        if (onMore != null) MoreButton(onMore, "More options for ${folder.name}")
     }
 }

@@ -113,7 +113,7 @@ fun PreviewSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Aether.Card) {
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding()) {
             Box(
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp)).background(Color.Black),
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(Settings.previewRadius.value.dp)).background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
                 AndroidView(
