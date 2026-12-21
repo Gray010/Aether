@@ -185,7 +185,7 @@ private fun DirRow(
         )
         Text(Formatter.formatShortFileSize(context, node.size), color = Aether.Dim, fontSize = 12.sp)
         Box {
-            MoreButton { menu = true }
+            MoreButton(onClick = { menu = true }, label = "More options for ${node.name}")
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (folder != null) {
                     DropdownMenuItem(text = { Text("Open folder") }, onClick = { menu = false; onOpenFolder(folder.id) })
