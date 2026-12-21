@@ -70,6 +70,7 @@ fun Thumbnail(
     selected: Boolean? = null,
     original: Boolean = false,
     ratio: Float? = null,
+    detailsShown: Boolean = false,
 ) {
     val watched = progress?.watched == true
     val shape = RoundedCornerShape(radius)
@@ -101,7 +102,7 @@ fun Thumbnail(
                 Box(Modifier.fillMaxHeight().fillMaxWidth(progress.fraction).background(Aether.Indigo))
             }
         }
-        if (Settings.lengthBadge.value && video.durationMs > 0) {
+        if (showLengthBadge(Settings.lengthBadge.value, video.durationMs, detailsShown)) {
             Text(
                 formatDuration(video.durationMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(5.dp))
@@ -127,6 +128,12 @@ fun Thumbnail(
         }
     }
 }
+
+/** The length goes on the thumbnail only when no details line (which already holds it) is drawn next to it. */
+fun showLengthBadge(badgeOn: Boolean, durationMs: Long, detailsShown: Boolean) = badgeOn && durationMs > 0 && !detailsShown
+
+/** Whether a tile's details line is drawn: "Hidden" names have none, and "None" details are empty. */
+fun detailsLineShown(labels: String, details: String) = labels != "Hidden" && details != "None"
 
 fun isNew(video: Video, progress: Progress?) =
     progress == null && System.currentTimeMillis() - video.dateAdded < Settings.newDays.value * DateUtils.DAY_IN_MILLIS
@@ -200,15 +207,20 @@ fun VideoTile(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Box {
-            Thumbnail(video, progress, Modifier.fillMaxWidth(), selected = selected, original = original, ratio = ratio)
+            Thumbnail(video, progress, Modifier.fillMaxWidth(), selected = selected, original = original, ratio = ratio, detailsShown = detailsLineShown(labels, Settings.tileDetails.value))
             if (labels == "Overlay") {
-                Text(
-                    title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                    maxLines = Settings.titleLines.value, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                Column(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
                         .padding(start = 8.dp, end = 48.dp, top = 14.dp, bottom = 8.dp),
-                )
+                ) {
+                    Text(
+                        title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        maxLines = Settings.titleLines.value, overflow = TextOverflow.Ellipsis,
+                    )
+                    val meta = videoMeta(video, progress, Formatter.formatShortFileSize(context, video.size))
+                    if (meta.isNotEmpty()) Text(meta, color = Color.White.copy(alpha = 0.85f), fontSize = Settings.metaSize.value.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (labels != "Below" && onMore != null) {
                 // No label row to hold ⋮, so it sits on the thumbnail's corner.
@@ -252,7 +264,7 @@ fun VideoRow(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(Settings.cardPadding.value.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Thumbnail(video, progress, Modifier.width(Settings.listThumbWidth.value.dp), radius = minOf(Settings.cornerRadius.value, 10).dp, selected = selected)
+        Thumbnail(video, progress, Modifier.width(Settings.listThumbWidth.value.dp), radius = minOf(Settings.cornerRadius.value, 10).dp, selected = selected, detailsShown = Settings.tileDetails.value != "None")
         Spacer(Modifier.width(12.dp))
         TitleAndMeta(
             video.name.substringBeforeLast('.'),

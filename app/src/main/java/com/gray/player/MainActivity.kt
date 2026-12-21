@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.BrowseScreen
+import com.gray.player.browse.FilesRequest
 import com.gray.player.data.Video
 import com.gray.player.home.HomeScreen
 import com.gray.player.home.NowPlayingScreen
@@ -120,6 +121,8 @@ private fun AetherApp(app: App, controller: PlaybackController) {
     var tab by rememberSaveable { mutableStateOf(runCatching { Tab.valueOf(Settings.startTab.value) }.getOrDefault(Tab.HOME)) }
     var folderId by rememberSaveable { mutableStateOf<String?>(null) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var filesRequest by remember { mutableStateOf<FilesRequest?>(null) }
+    val showAllVideos = { search: Boolean -> folderId = null; filesRequest = FilesRequest(search); tab = Tab.FILES }
     val openFolder = { id: String -> folderId = id; tab = Tab.FILES }
     var askResume by remember { mutableStateOf<Pair<Video, Long>?>(null) }
     // Outside the Player tab a tap goes straight to full screen; inside it, the video plays in place.
@@ -182,10 +185,11 @@ private fun AetherApp(app: App, controller: PlaybackController) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onStartOver = { play(it, true) }, onFolder = openFolder, onAllFolders = { folderId = null; tab = Tab.FILES })
+                Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onStartOver = { play(it, true) }, onFolder = openFolder, onAllFolders = { folderId = null; tab = Tab.FILES }, onSeeAll = { showAllVideos(false) }, onSearch = { showAllVideos(true) })
                 Tab.FILES -> BrowseScreen(
                     app.repository, app.store, folderId, onFolder = { folderId = it }, onOpen = onOpen,
                     servers = app.servers, onPlayLink = { uri, name -> controller.load(uri, name); fullscreen = true },
+                    request = filesRequest, onRequestHandled = { filesRequest = null },
                 )
                 Tab.PLAYER -> NowPlayingScreen(
                     app.repository, app.store, controller, onOpen, onFullscreen = { fullscreen = true },

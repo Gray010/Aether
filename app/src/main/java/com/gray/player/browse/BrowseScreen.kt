@@ -104,6 +104,9 @@ private val layouts = listOf(Layout.GRID to "Grid", Layout.LIST to "List", Layou
 
 private enum class Scope(val label: String) { FOLDERS("Folders"), ALL("All videos"), FAVORITES("Favorites"), NETWORK("Network") }
 
+/** Asks the Files tab to show "All videos", and optionally to open the search field. */
+class FilesRequest(val search: Boolean)
+
 /** The Files tab: folders, all videos and favorites, with search, layouts and sort. */
 @Composable
 fun BrowseScreen(
@@ -114,6 +117,8 @@ fun BrowseScreen(
     onOpen: (Video) -> Unit,
     servers: SmbServers,
     onPlayLink: (Uri, String) -> Unit,
+    request: FilesRequest? = null,
+    onRequestHandled: () -> Unit = {},
 ) {
     val videos by repository.videos.collectAsStateWithLifecycle()
     val favorites by store.favorites.collectAsStateWithLifecycle()
@@ -126,6 +131,14 @@ fun BrowseScreen(
     var scope by rememberSaveable { mutableIntStateOf(Scope.FOLDERS.ordinal) }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var focusSearch by remember { mutableStateOf(false) }
+    LaunchedEffect(request) {
+        val r = request ?: return@LaunchedEffect
+        scope = Scope.ALL.ordinal
+        query = ""
+        if (r.search) { searchOpen = true; focusSearch = true }
+        onRequestHandled()
+    }
     val searchStyle = Settings.searchStyle.value
     val floating = searchStyle == "Floating"
     val showHidden = Settings.showHidden.value
@@ -145,10 +158,11 @@ fun BrowseScreen(
     }
 
     val all = videos.orEmpty()
-    val folders = remember(all, hidden, showHidden, sort, descending) {
-        all.toFolders().filter { showHidden || it.id !in hidden }.sortedWith(folderComparator(sort, descending))
+    val allFolders = remember(all) { all.toFolders() }
+    val folders = remember(allFolders, hidden, showHidden, sort, descending) {
+        allFolders.filter { showHidden || it.id !in hidden }.sortedWith(folderComparator(sort, descending))
     }
-    val currentFolder = remember(all, folderId) { folderId?.let { id -> all.toFolders().firstOrNull { it.id == id } } }
+    val currentFolder = remember(allFolders, folderId) { folderId?.let { id -> allFolders.firstOrNull { it.id == id } } }
     val visible = remember(all, hidden, showHidden) { if (showHidden) all else all.filter { it.folderId !in hidden } }
     val videoOrder = remember(sort, descending) { videoComparator(sort, descending) }
     val shown = remember(visible, currentFolder, scope, query, favorites, videoOrder) {
@@ -187,8 +201,12 @@ fun BrowseScreen(
                 Icon(Icons.Filled.Search, "Search", tint = Aether.Text, modifier = Modifier.size(iconSize(24)))
             }
         }
+        if (currentFolder != null && !selecting) {
+            val idByPath = allFolders.associate { it.path.trim('/') to it.id }
+            Breadcrumbs(remember(currentFolder.path, idByPath) { crumbsFor(currentFolder.path) { idByPath[it] } }, onRoot = { onFolder(null) }, onFolder = { onFolder(it) })
+        }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (searchStyle == "Field" || searchOpen) SearchField(query, onChange = { query = it }, autoFocus = searchStyle != "Field")
+            if (searchStyle == "Field" || searchOpen) SearchField(query, onChange = { query = it }, autoFocus = searchStyle != "Field" || focusSearch)
             if (Settings.showPathBar.value) Text(
                 "/storage/emulated/0/" + (currentFolder?.path ?: ""),
                 color = Aether.Dim,
@@ -390,13 +408,43 @@ private fun FolderItem(
     }
 }
 
+/** "Storage › Movies › 2024": scrolls sideways; every level that is a folder can be tapped to jump there. */
+@Composable
+private fun Breadcrumbs(crumbs: List<Crumb>, onRoot: () -> Unit, onFolder: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        crumbs.forEachIndexed { i, c ->
+            if (i > 0) Icon(AppIcons.ChevronRight, null, tint = Aether.Dim, modifier = Modifier.size(16.dp))
+            val last = i == crumbs.lastIndex
+            val open: (() -> Unit)? = when {
+                last -> null
+                c.isRoot -> onRoot
+                c.folderId != null -> ({ onFolder(c.folderId) })
+                else -> null
+            }
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                    .then(if (open != null) Modifier.clickable(onClick = open) else Modifier).padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    c.label, color = if (last) Aether.Text else if (open != null) Aether.Sub else Aether.Dim,
+                    fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 internal fun SearchField(query: String, onChange: (String) -> Unit, autoFocus: Boolean = false) {
     val focus = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
     val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().height(46.dp).clip(shape).background(Aether.Card).border(1.dp, Aether.Border, shape)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(Aether.Card).border(1.dp, Aether.Border, shape)
             .padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -565,7 +613,7 @@ private fun folderComparator(sort: SortBy, descending: Boolean): Comparator<Fold
 }
 
 /** Videos split into sections by the "Group by" setting; date groups come newest first. */
-private fun sections(videos: List<Video>, mode: String): List<Pair<String, List<Video>>> {
+internal fun sections(videos: List<Video>, mode: String): List<Pair<String, List<Video>>> {
     if (mode == "None") return listOf("" to videos)
     val format = SimpleDateFormat(if (mode == "Day") "EEE, d MMM yyyy" else "MMMM yyyy", Locale.getDefault())
     val groups = videos.groupBy { if (mode == "Folder") it.folderName else format.format(Date(it.dateAdded)) }.toList()
@@ -592,8 +640,7 @@ private fun VideoGallery(
     val titleAt = remember(groups) {
         buildList { groups.forEach { (t, v) -> if (t.isNotEmpty()) add(t); repeat(v.size) { add(t) } } }
     }
-    // "Original" tile shape lets portrait videos stand tall, which needs the masonry layout.
-    val masonry = (Settings.galleryStyle.value == "Masonry" || Settings.thumbAspect.value == "Original") && !layout.listLike
+    val masonry = Settings.galleryStyle.value == "Masonry" && !layout.listLike
     val fixed = Settings.gridColumns.value
     val minWidth = when (layout) {
         Layout.LIST, Layout.TREE -> 400.dp
@@ -653,7 +700,7 @@ private fun VideoGallery(
 }
 
 @Composable
-private fun SectionHeader(title: String, modifier: Modifier = Modifier) {
+internal fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
         title, color = Aether.Text, fontSize = 15.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold,
         modifier = modifier.padding(top = 4.dp, bottom = 12.dp).semantics { heading() },

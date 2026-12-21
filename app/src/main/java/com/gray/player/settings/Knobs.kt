@@ -15,7 +15,7 @@ internal fun LazyListScope.lookKnobs() {
     item { Choice("Background", null, listOf("OLED" to "OLED black", "Dark" to "Dark grey"), Settings.background, Preview.Accent) }
     item { Choice("Title font", null, opts("Slab", "Roboto", "Condensed"), Settings.titleFont, Preview.Header) }
     item { IntSlider("Title size", Settings.titleSize, 18..40, preview = Preview.Header) { "$it sp" } }
-    item { FloatSlider("Display size", Settings.uiScale, 0.7f..1.3f, 0.05f, Preview.Tile, ::pct) }
+    item { FloatSlider("Display size", Settings.uiScale, 0.7f..1.3f, 0.05f, Preview.Display, ::pct) }
     item { FloatSlider("Text size", Settings.textScale, 0.8f..1.4f, 0.05f, Preview.Tile, ::pct) }
     item { FloatSlider("Icon size", Settings.iconScale, 0.8f..1.6f, 0.05f, Preview.Nav, ::pct) }
     item { IntSlider("Corner roundness", Settings.cornerRadius, 0..28, preview = Preview.Tile) { "$it dp" } }
@@ -34,6 +34,7 @@ internal fun LazyListScope.headerKnobs() {
 
 internal fun LazyListScope.tabKnobs() {
     item { Choice("Tab bar", null, opts("Pill", "Bar", "Icons only"), Settings.navStyle, Preview.Nav) }
+    item { IntSlider("Tab bar height", Settings.navHeight, 56..96, step = 4, preview = Preview.Nav) { "$it dp" } }
 }
 
 internal fun LazyListScope.homeKnobs() {
@@ -82,16 +83,16 @@ internal fun LazyListScope.filesKnobs(store: Store, layout: Layout) {
     item { IntSlider("Gap across", Settings.gapAcross, 0..24, preview = Preview.Grid) { "$it dp" } }
     item { IntSlider("Gap down", Settings.gapDown, 0..32, preview = Preview.Grid) { "$it dp" } }
     item { IntSlider("Side margin", Settings.sideMargin, 0..24, preview = Preview.Grid) { "$it dp" } }
-    item { Choice("Group by", null, opts("None", "Day", "Month", "Folder"), Settings.groupBy) }
-    item { Toggle("Pin section titles while scrolling", null, Settings.stickySections) }
-    item { IntSlider("Tree indent", Settings.treeIndent, 8..40) { "$it dp" } }
+    item { Choice("Group by", null, opts("None", "Day", "Month", "Folder"), Settings.groupBy, Preview.Group) }
+    item { Toggle("Pin section titles while scrolling", null, Settings.stickySections, Preview.Sticky) }
+    item { IntSlider("Tree indent", Settings.treeIndent, 8..40, preview = Preview.Tree) { "$it dp" } }
 }
 
 internal fun LazyListScope.tileKnobs() {
     item { Choice("Video names", null, opts("Below", "Overlay", "Hidden"), Settings.labels, Preview.Tile) }
     item { IntSlider("Name lines", Settings.titleLines, 1..3, preview = Preview.Tile) { "$it" } }
     item { Choice("Thumbnail shape", null, opts("Original", "16:10", "16:9", "3:2", "4:3", "1:1", "2:3"), Settings.thumbAspect, Preview.Tile) }
-    item { Choice("Thumbnail fit", null, listOf("Fit" to "Whole frame", "Fill" to "Fill tile (crop)"), Settings.thumbFit, Preview.Tile) }
+    item { Choice("Thumbnail fit", null, listOf("Fit" to "Whole frame", "Fill" to "Fill tile"), Settings.thumbFit, Preview.Tile) }
     item { Choice("Empty space around the frame", "Blur needs Android 12 or newer", listOf("Black" to "Black", "Blur" to "Blurred frame"), Settings.thumbBackdrop, Preview.Tile) }
     item { IntSlider("Blur strength", Settings.thumbBlur, 0..30, preview = Preview.Tile) { "$it dp" } }
     item { Choice("Details", null, opts("Full", "Short", "None"), Settings.tileDetails, Preview.Tile) }

@@ -38,6 +38,12 @@ import com.gray.player.Aether
 import com.gray.player.AetherNavBar
 import com.gray.player.Settings
 import com.gray.player.Tab
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.gray.player.browse.SectionHeader
+import com.gray.player.browse.sections
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.Chip
 import com.gray.player.browse.FolderArt
@@ -60,7 +66,7 @@ import com.gray.player.home.folderSection
 import com.gray.player.home.recentSection
 
 /** What part of the app a knob changes; its row draws that part, small and live. */
-enum class Preview { Tile, TilePart, TileWatched, Grid, Folder, Nav, Header, Chips, Storage, Accent, Scope, Search, Continue, Recent, Folders, Looks, Pages, Sheet }
+enum class Preview { Tile, TilePart, TileWatched, Grid, Folder, Nav, Header, Chips, Storage, Accent, Scope, Search, Continue, Recent, Folders, Looks, Pages, Sheet, Display, Tree, Group, Sticky }
 
 /** The Files layout, so the grid preview follows the layout the Files tab is using. */
 val LocalFilesLayout = compositionLocalOf { Layout.GRID }
@@ -110,7 +116,7 @@ fun KnobPreview(kind: Preview) {
         Preview.TileWatched -> Mini(170, 113) { Tile(SampleOld, SampleDone) }
         Preview.Grid -> Mini(360, 240) { GridSample() }
         Preview.Folder -> Mini(170, 113) { FolderTile(SampleFolder, false, 2, onClick = {}) }
-        Preview.Nav -> Mini(360, 80) { AetherNavBar(Tab.FILES, {}, WindowInsets(0, 0, 0, 0)) }
+        Preview.Nav -> Mini(360, 100) { AetherNavBar(Tab.FILES, {}, WindowInsets(0, 0, 0, 0)) }
         Preview.Header -> Mini(360, 96) { ScreenHeader("Aether", AppIcons.Logo) }
         Preview.Chips -> Mini(240, 160) {
             Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Folders", true, {}); Chip("All", false, {}) }
@@ -133,6 +139,55 @@ fun KnobPreview(kind: Preview) {
         Preview.Folders -> Mini(360, 240) { HomeSample { folderSection(it) } }
         Preview.Looks -> Mini(360, 240) { LookPicker(Settings.look.value, onPick = {}) }
         Preview.Pages -> Mini(360, 240) { LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) { pageItems(categories.take(4)) {} } }
+        Preview.Display -> {
+            // The screen is already scaled by Display size, so draw the sample at the unscaled density and
+            // give only its content the chosen scale: the window stays put and the content visibly grows or shrinks.
+            val density = LocalDensity.current
+            val base = density.density / Settings.uiScale.value
+            CompositionLocalProvider(LocalDensity provides Density(base, density.fontScale)) {
+                Mini(360, 240) {
+                    CompositionLocalProvider(LocalDensity provides Density(base * Settings.uiScale.value, density.fontScale)) { GridSample() }
+                }
+            }
+        }
+        Preview.Tree -> Mini(240, 160) {
+            Column(Modifier.padding(8.dp)) {
+                listOf("Movies" to 0, "2024" to 1, "Trips" to 2, "Music videos" to 0).forEach { (name, level) ->
+                    Row(Modifier.padding(start = (Settings.treeIndent.value * level).dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(AppIcons.Folder, null, tint = Aether.folderColor(name), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(name, color = Aether.Text, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+        Preview.Group -> Mini(360, 240) {
+            val side = Settings.sideMargin.value.dp
+            Column(Modifier.padding(horizontal = side)) {
+                sections(Samples, Settings.groupBy.value).take(3).forEach { (title, list) ->
+                    if (title.isNotEmpty()) SectionHeader(title)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                        list.take(3).forEach { Thumbnail(it, null, Modifier.width(100.dp), ratio = 1.6f) }
+                    }
+                }
+            }
+        }
+        Preview.Sticky -> Mini(360, 240) {
+            val side = Settings.sideMargin.value.dp
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Samples.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { Thumbnail(it, null, Modifier.weight(1f), ratio = 1.6f) }
+                        }
+                    }
+                }
+                // Pinned: the title stays over the tiles that scroll past it.
+                if (Settings.stickySections.value) SectionHeader(
+                    "March 2026", Modifier.fillMaxWidth().background(Aether.Oled).padding(start = side),
+                )
+            }
+        }
         Preview.Sheet -> Mini(170, 113) {
             Box(Modifier.padding(16.dp).fillMaxSize().clip(RoundedCornerShape(Settings.previewRadius.value.dp)).background(Aether.Card))
         }
@@ -193,7 +248,7 @@ private fun AccentSample() {
 
 @Composable
 private fun HomeSample(sections: androidx.compose.foundation.lazy.LazyListScope.(HomeData) -> Unit) {
-    val data = HomeData(Samples, listOf(SampleFolder, SampleFolder2), listOf(SampleOld, SampleNew), mapOf(SampleOld.key to SamplePart, SampleNew.key to SamplePart), {}, {}, {}, {})
+    val data = HomeData(Samples, listOf(SampleFolder, SampleFolder2), listOf(SampleOld, SampleNew), mapOf(SampleOld.key to SamplePart, SampleNew.key to SamplePart), {}, {}, {}, {}, {})
     LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) { sections(data) }
 }
 
@@ -206,7 +261,7 @@ private fun sample(id: Long, name: String, width: Int, height: Int, ageDays: Int
 
 private val SampleNew get() = sample(1, "Dune Part Two", 3840, 1608, 0)
 private val SampleOld get() = sample(2, "Interstellar", 1920, 1080, 30)
-private val Samples get() = listOf(SampleNew, sample(3, "Screen recording", 1080, 1920, 0), SampleOld, sample(4, "Perfect Days", 1440, 1080, 20))
+private val Samples get() = listOf(SampleNew, sample(3, "Screen recording", 1080, 1920, 0, "Camera"), SampleOld, sample(4, "Perfect Days", 1440, 1080, 20, "Camera"))
 private val SampleFolder get() = Folder("movies", "Movies", "Movies", Samples)
 private val SampleFolder2 get() = Folder("anime", "Frieren", "Anime/Frieren", Samples.take(2))
 private val SamplePart = Progress(4_300_000, 9_960_000)

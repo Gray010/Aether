@@ -35,7 +35,10 @@ object Settings {
                 is Boolean -> prefs.getBoolean(key, default)
                 is Int -> prefs.getInt(key, default)
                 is Float -> prefs.getFloat(key, default)
-                is String -> prefs.getString(key, default) ?: default
+                is String -> {
+                    val stored = prefs.getString(key, default) ?: default
+                    migrate(key, stored).also { if (it != stored) prefs.edit { putString(key, it) } }
+                }
                 else -> default
             } as T
         }
@@ -51,6 +54,9 @@ object Settings {
             is String -> putString(key, v)
         }
     }
+
+    /** Renamed option values: "Crop" became "Fill" for Thumbnail fit. */
+    fun migrate(key: String, value: String): String = if (key == "thumb_fit" && value == "Crop") "Fill" else value
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -147,6 +153,8 @@ object Settings {
     val showBorders = Setting("show_borders", false)
     val showPathBar = Setting("show_path_bar", false)
     val showStoragePill = Setting("show_storage_pill", true)
+    /** Height of the tab bar, without the system navigation-bar inset. */
+    val navHeight = Setting("nav_height", 80)
 
     // Player look (designed in prototypes/player-mock.html; presets in player/PlayerLook.kt)
     val playerButtonStyle = Setting("player_button_style", "Bare") // Bare, Solid, Outline, Tint

@@ -182,7 +182,7 @@ fun NowPlayingScreen(
                                 .clip(RoundedCornerShape(50))
                                 .background(Aether.Pill)
                                 .clickable { shownCount += PAGE }
-                                .padding(horizontal = 24.dp, vertical = 12.dp),
+                                .padding(horizontal = 24.dp, vertical = 15.dp),
                         )
                     }
                 }
@@ -210,7 +210,7 @@ private fun OpenLinkDialog(recentLinks: List<String>, onDismiss: () -> Unit, onO
                 recentLinks.take(5).forEach { link ->
                     Text(
                         link, color = Aether.Sub, fontSize = AetherText.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().clickable { onOpen(link) }.padding(vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { onOpen(link) }.padding(vertical = 15.dp),
                     )
                 }
             }

@@ -28,7 +28,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +54,7 @@ import coil3.compose.AsyncImage
 import com.gray.player.Aether
 import com.gray.player.SectionLabel
 import com.gray.player.Settings
+import com.gray.player.iconSize
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.CardShape
 import com.gray.player.browse.Chip
@@ -79,6 +83,8 @@ fun HomeScreen(
     onStartOver: (Video) -> Unit,
     onFolder: (String) -> Unit,
     onAllFolders: () -> Unit,
+    onSeeAll: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val videos by repository.videos.collectAsStateWithLifecycle()
     val progress by store.progress.collectAsStateWithLifecycle()
@@ -112,8 +118,9 @@ fun HomeScreen(
                 Text("Aether", color = Aether.Text, fontSize = 20.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold)
                 Chip("Latest", true, onClick = {})
                 spaces.forEach { Chip(it.name, false, onClick = { onFolder(it.id) }) }
+                SearchButton(onSearch)
             }
-        } else ScreenHeader("Aether", AppIcons.Logo)
+        } else ScreenHeader("Aether", AppIcons.Logo) { SearchButton(onSearch) }
     }) { top, _ ->
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = top, bottom = if (dock) 104.dp else 26.dp)) {
@@ -130,7 +137,7 @@ fun HomeScreen(
                     }
                 }
 
-                val data = HomeData(added, spaces, lastPlayed, progress, onOpen, onStartOver, onFolder, onAllFolders)
+                val data = HomeData(added, spaces, lastPlayed, progress, onOpen, onStartOver, onFolder, onAllFolders, onSeeAll)
                 continueSection(data)
                 recentSection(data)
                 folderSection(data)
@@ -150,6 +157,7 @@ class HomeData(
     val onStartOver: (Video) -> Unit,
     val onFolder: (String) -> Unit,
     val onAllFolders: () -> Unit,
+    val onSeeAll: () -> Unit,
 )
 
 internal fun LazyListScope.continueSection(d: HomeData) = with(d) {
@@ -177,7 +185,7 @@ internal fun LazyListScope.recentSection(d: HomeData) = with(d) {
     val side = Settings.sideMargin.value.dp
     val recentMode = Settings.homeRecent.value
     if (added.isNotEmpty() && recentMode != "Off") {
-        item { Section("Recently added", "${added.size} videos") }
+        item { Section("Recently added", "See all", onHint = onSeeAll) }
         when (recentMode) {
             "Rail" -> item { VideoRail(added, progress, onOpen, withFolder = true) }
             "Grid" -> items(added.take(6).chunked(3)) { row -> SquareRow(row, progress, onOpen) }
@@ -228,6 +236,13 @@ internal fun LazyListScope.folderSection(d: HomeData) = with(d) {
                 FolderRow(folder, false, folder.unwatched(progress), onClick = { onFolder(folder.id) }, modifier = Modifier.padding(horizontal = side, vertical = 4.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun SearchButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(maxOf(iconSize(32), 48.dp))) {
+        Icon(Icons.Filled.Search, "Search videos", tint = Aether.Text, modifier = Modifier.size(iconSize(24)))
     }
 }
 
