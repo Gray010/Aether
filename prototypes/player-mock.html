@@ -42,13 +42,24 @@ svg.i{fill:currentColor;display:block}
 .cue{position:absolute;left:24px;right:24px;text-align:center;font-weight:500;text-shadow:0 2px 6px #000;line-height:1.3}
 .spin{width:32px;height:32px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .9s linear infinite;position:absolute;left:50%;top:50%;margin:-16px}
 @keyframes sp{to{transform:rotate(1turn)}}
-.menu{position:absolute;min-width:180px;background:#24242E;border-radius:4px;padding:8px 0;box-shadow:0 6px 18px rgba(0,0,0,.5);font-size:14px;z-index:5}
-.menu .mi{display:flex;align-items:center;gap:12px;height:44px;padding:0 16px 0 12px;cursor:pointer;color:#E7E7EA;white-space:nowrap}
+
+.menu{position:absolute;z-index:5;background:rgba(14,14,18,.94);color:#ECECEF;box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.07);font-size:15px;overflow:auto}
+.menu.card{min-width:220px;padding:8px}
+.menu.sheet{left:0;right:0;bottom:0;margin:0 auto;max-width:520px;border-radius:22px 22px 0 0 !important;padding:10px 12px 16px}
+.menu.sheet::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.25);margin:0 auto 10px}
+.menu.side{top:0;bottom:0;right:0;width:300px;border-radius:22px 0 0 22px !important;padding:18px 12px}
+.menu .mi{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;cursor:pointer;white-space:nowrap;border-radius:12px}
 .menu .mi:hover{background:rgba(255,255,255,.06)}
-.menu .ck{width:24px;flex:none;display:flex}
-.menu .hd{font-size:12px;font-weight:500;color:#A1A1AA;padding:4px 16px}
-.menu hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:6px 0}
-.menu .tb{color:#c7cbff;font-weight:500;padding:6px 8px;cursor:pointer}
+.menu .mi.on{color:var(--acc)}
+.menu .ck{width:22px;flex:none;display:flex;color:var(--acc)}
+.menu .ic{display:flex;width:22px;flex:none;opacity:.85}
+.menu .hd{font-size:13px;font-weight:700;color:#9A9AA3;padding:10px 12px 4px}
+.menu hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:6px 4px}
+.menu .chiprow{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px 8px}
+.menu .sc{min-width:48px;height:36px;padding:0 12px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:rgba(255,255,255,.08);cursor:pointer;font-weight:500;font-variant-numeric:tabular-nums}
+.menu .sc.on{background:var(--acc);color:#0b0b10}
+.menu .val{margin-left:auto;color:#9A9AA3}
+
 aside{background:var(--panel);padding:18px}
 aside h2{font:600 20px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 10px}
 aside h2:not(:first-child){margin-top:22px}
@@ -92,17 +103,17 @@ body.full #exitFull{display:block}body.full .proto-picker{top:4px}
 
 <nav class="proto-picker" aria-label="Prototype variants" data-position="top">
   <span class="proto-picker-highlight" aria-hidden="true"></span>
-  <button class="proto-picker-item" data-active aria-current="true">Current</button>
-  <button class="proto-picker-item">Split</button>
-  <button class="proto-picker-item">Solid</button>
-  <button class="proto-picker-item">Clean</button>
-  <button class="proto-picker-item">Bold</button>
+  <button class="proto-picker-item" data-active aria-current="true">Yours</button>
+  <button class="proto-picker-item">Stage</button>
+  <button class="proto-picker-item">Thumb</button>
+  <button class="proto-picker-item">Light</button>
+  <button class="proto-picker-item">Chips</button>
 </nav>
 
 <header>
-  <b>Prototype, round 3</b>
-  <h1>Player controls, round 3: Split, your way</h1>
-  <p>Current is today's PlayerScreen. The other four are starting points built from Split, mostly without glass. Pick one, then change its placement and style under Layout and style; your edits stay with that preset. Keys 1–5 flip presets, tap the screen to show or hide controls.</p>
+  <b>Prototype, round 4</b>
+  <h1>Player controls, round 4: built on yours</h1>
+  <p>Yours is the design you sent, without skip buttons. The other four each change one thing about it. Menus now follow the design and have their own style setting. Every option here becomes a setting in the app, so you can keep adjusting it on the phone after the port</p>
 </header>
 
 <main>
@@ -156,23 +167,23 @@ const ACCENTS = {Indigo:'#818CF8',Cyan:'#22D3EE',Emerald:'#34D399',Amber:'#FBBF2
 const SPEEDS = [0.5,0.75,1,1.25,1.5,2];
 const TITLE = 'The Long Way North (2024)';
 const CUE = 'We keep walking until the river turns.';
-const NAMES = ['Current','Split','Solid','Clean','Bold'];
+const NAMES = ['Yours','Stage','Thumb','Light','Chips'];
 const NOTES = [
-  "Today's layout, fixed: glass circles, title on top, transport centred under the seekbar.",
-  'Round 2 pick, glass swapped for bare icons: type on top, line and buttons at the bottom.',
-  'Solid dark rounded buttons, white play disc in the centre, times beside the line.',
-  'Bare icons, play in the middle of the picture, everything else tucked into the corners.',
-  'Accent disc play on the left, outlined buttons, centred slab title, thin bar thumb.',
+  'Your design as sent, skip buttons off. Menus are floating cards in your style.',
+  'Play moves to the middle of the picture, the picture dims behind it; menus come up as a bottom sheet.',
+  'Play bottom right for the right thumb, title above the line with the end time; menus slide in from the side.',
+  'Lightest: outlined play, condensed medium title, no shading at all, only text shadows.',
+  'Speed, subtitles, mute and lock come out of the menu as tinted chips at the top.',
 ];
 // [key, label, settings key or where it lives, min, max, step, default]
 const SLIDERS = [
-  ['cs','Button size','control_scale',0.6,1.6,0.05,1],
-  ['is','Icon size','icon_scale',0.8,1.8,0.05,1.35],
-  ['glass','Glass strength','glass_strength',0.05,0.5,0.01,0.18],
-  ['seekT','Seekbar thickness','seek_thickness',1,8,1,3],
-  ['subS','Subtitle size','subtitle_scale',0.6,2,0.05,1],
-  ['scrim','Scrim darkness','scrim alphas',0,1.6,0.05,1],
-  ['title','Title size','AetherText.Title',12,28,1,18],
+  ['cs','Button size','control_scale',0.6,1.6,0.05,0.8],
+  ['is','Icon size','icon_scale',0.8,2.2,0.05,1.8],
+  ['glass','Glass strength','glass_strength',0.05,0.5,0.01,0.05],
+  ['seekT','Seekbar thickness','seek_thickness',1,8,1,2],
+  ['subS','Subtitle size','subtitle_scale',0.6,2,0.05,0.8],
+  ['scrim','Shading darkness','player_scrim',0,1.6,0.05,0.8],
+  ['title','Title size','player_title_size',12,28,1,15],
 ];
 
 // Every layout and style choice for the editable presets.
@@ -180,7 +191,7 @@ const LOPTS = [
   ['btn','Button style',[['bare','Bare icon'],['solid','Solid dark'],['outline','Outline'],['tint','Accent tint'],['glass','Glass']]],
   ['shape','Button shape',[['circle','Circle'],['round','Rounded square'],['square','Square']]],
   ['play','Play button',[['pill','Accent pill, labelled'],['disc','Accent disc'],['white','White disc'],['outline','Outlined pill'],['bare','Big bare icon'],['match','Like other buttons']]],
-  ['playPos','Play position',[['left','Bottom left'],['center','Bottom centre'],['middle','Centre of picture']]],
+  ['playPos','Play position',[['left','Bottom left'],['center','Bottom centre'],['right','Bottom right'],['middle','Centre of picture']]],
   ['skip','Skip buttons',[['yes','Show'],['no','Hide']]],
   ['titlePos','Title position',[['top','Top'],['bottom','Above the line'],['none','Hidden']]],
   ['titleAlign','Title alignment',[['left','Left'],['center','Centre']]],
@@ -191,21 +202,23 @@ const LOPTS = [
   ['thumb','Seek thumb',[['circle','Circle'],['bar','Bar'],['none','None']]],
   ['sec','Speed, CC, mute, lock',[['bottom','Bottom right'],['top','Top right'],['menu','In the More menu']]],
   ['scrim','Shading',[['both','Top and bottom'],['bottom','Bottom only'],['dim','Dim everything'],['none','None']]],
+  ['menuStyle','Menu style',[['card','Floating card'],['sheet','Bottom sheet'],['side','Side panel']]],
 ];
 const LSLIDERS = [['edge','Edge margin',4,40,1],['gap','Button spacing',0,32,1],['playSize','Play button size',0.7,1.6,0.05],['track','Track opacity',0,0.6,0.05]];
-const BASE = {btn:'bare',shape:'circle',play:'pill',playPos:'left',skip:'yes',titlePos:'top',titleAlign:'left',font:'Roboto',weight:'700',meta:'left',time:'under',thumb:'circle',sec:'bottom',scrim:'both',edge:16,gap:4,playSize:1,track:0.25};
-const PRESETS = [null,
+const BASE = {btn:'bare',shape:'circle',play:'pill',playPos:'center',skip:'no',titlePos:'top',titleAlign:'center',font:'Roboto Slab',weight:'700',meta:'none',time:'combined',thumb:'none',sec:'menu',scrim:'bottom',menuStyle:'card',edge:13,gap:0,playSize:1.15,track:0.15};
+const PRESETS = [
   {...BASE},
-  {...BASE, btn:'solid', shape:'round', play:'white', playPos:'center', time:'beside', meta:'ends', titlePos:'top', scrim:'bottom', gap:12},
-  {...BASE, btn:'bare', play:'bare', playPos:'middle', skip:'yes', time:'combined', meta:'none', weight:'500', sec:'top', scrim:'dim', edge:12, playSize:1.3},
-  {...BASE, btn:'outline', play:'disc', titleAlign:'center', font:'Roboto Slab', meta:'both', thumb:'bar', titlePos:'top', gap:8, track:0.35},
+  {...BASE, playPos:'middle', play:'pill', playSize:1.3, scrim:'dim', menuStyle:'sheet'},
+  {...BASE, playPos:'right', titlePos:'bottom', titleAlign:'left', meta:'ends', menuStyle:'side'},
+  {...BASE, play:'outline', font:'Roboto Condensed', weight:'500', scrim:'none', track:0.1, menuStyle:'card'},
+  {...BASE, sec:'top', btn:'tint', shape:'round', gap:6, menuStyle:'sheet'},
 ];
 const CHIPS = [['playing','Playing'],['controls','Controls'],['buffering','Buffering'],['subs','Subtitles'],['locked','Locked'],['muted','Muted'],['pill','Gesture readout']];
-const LOOK = () => Object.fromEntries(SLIDERS.map(s => [s[0], s[6]]).concat([['accent','Indigo'],['seekColor','white']]));
+const LOOK = () => Object.fromEntries(SLIDERS.map(s => [s[0], s[6]]).concat([['accent','Red'],['seekColor','accent']]));
 const FRESH = () => ({v:0,playing:true,controls:true,buffering:false,subs:true,locked:false,muted:false,pill:false,menu:'',orient:'land',scene:'dusk',pos:4385000,dur:7843000,speed:1,delay:0,T:LOOK(),Ls:PRESETS.map(p => p && {...p})});
 
 let S = FRESH();
-try { const saved = JSON.parse(localStorage.getItem('player-mock') || 'null'); if (saved) S = {...S, ...saved, T:{...S.T, ...saved.T}, Ls:PRESETS.map((p, i) => p && {...p, ...(saved.Ls?.[i] || {})})}; if (S.v >= NAMES.length) S.v = 0; } catch (e) {}
+try { const saved = JSON.parse(localStorage.getItem('player-mock-r4') || 'null'); if (saved) S = {...S, ...saved, T:{...S.T, ...saved.T}, Ls:PRESETS.map((p, i) => p && {...p, ...(saved.Ls?.[i] || {})})}; if (S.v >= NAMES.length) S.v = 0; } catch (e) {}
 
 const $ = id => document.getElementById(id);
 const screen = $('screen'), dev = $('dev');
@@ -314,12 +327,13 @@ const VARIANTS_ = [
       const left = L.time === 'combined' ? combined : '';
       if (L.playPos === 'left') return `<div class="row" style="gap:${L.gap}px;flex-wrap:wrap">${transport}${left ? `<span style="margin-left:8px">${left}</span>` : ''}<span style="flex:1"></span>${L.sec === 'bottom' ? secondary : ''}</div>`;
       const sideR = L.sec === 'bottom' ? secondary : '';
+      if (L.playPos === 'right') return `<div class="row" style="gap:${L.gap}px;flex-wrap:wrap">${left}<span style="flex:1"></span>${sideR}<span style="width:8px"></span>${transport}</div>`;
       if (L.playPos === 'middle') return (left || sideR) ? `<div class="row" style="flex-wrap:wrap">${left}<span style="flex:1"></span>${sideR}</div>` : '';
       return port
         ? `<div style="display:flex;justify-content:center">${transport}</div>${(left || sideR) ? `<div class="row">${left}<span style="flex:1"></span>${sideR}</div>` : ''}`
         : `<div style="position:relative;display:flex;justify-content:center;align-items:center;min-height:48px">${left ? `<span class="abs" style="left:0">${left}</span>` : ''}${transport}${sideR ? `<span class="abs" style="right:0">${sideR}</span>` : ''}</div>`;
     })();
-    return { menuAt: S.menu === 'speed' && L.sec === 'bottom' ? 'bottom' : 'top', html: scrim + (S.locked ? lockedView() : `
+    return { menuAt: S.menu === 'speed' && L.sec === 'bottom' ? 'bottom' : 'top', L, html: scrim + (S.locked ? lockedView() : `
       <div class="abs row" style="left:0;right:0;top:0;padding:6px ${L.edge}px;align-items:flex-start;gap:${L.gap}px;flex-wrap:wrap">
         ${btn('back', ic('back', icz(24)), 'Back')}
         <div style="flex:1 1 ${L.titlePos === 'top' ? (port ? 55 : 30) : 0}%;padding:${L.titlePos === 'top' ? Math.max(0, box/2 - S.T.title*0.8) : 0}px 8px 0">${L.titlePos === 'top' ? titleBlock : ''}</div>
@@ -333,19 +347,24 @@ const VARIANTS_ = [
       </div>`) };
   },
 ];
-const VARIANTS = [VARIANTS_[0], VARIANTS_[1], VARIANTS_[1], VARIANTS_[1], VARIANTS_[1]];
+const VARIANTS = PRESETS.map(() => VARIANTS_[1]);
 
 const chk = on => `<span class="ck">${on ? ic('check', 20) : ''}</span>`;
-const mi = (act, text, on = null) => `<div class="mi" data-act="${act}">${on === null ? '' : chk(on)}${text}</div>`;
+const mi = (act, text, on = null, icon = '', val = '') => `<div class="mi${on ? ' on' : ''}" data-act="${act}">${on === null ? (icon ? `<span class="ic">${ic(icon, 20)}</span>` : '') : chk(on)}<span>${text}</span>${val ? `<span class="val">${val}</span>` : ''}</div>`;
+const hd = t => `<div class="hd" style="font-family:'${S.Ls[S.v].font}',Roboto,sans-serif">${t}</div>`;
+const chips = (items, cur, act) => `<div class="chiprow">${items.map(([v, l]) => `<span class="sc${v === cur ? ' on' : ''}" data-act="${act}:${v}">${l}</span>`).join('')}</div>`;
+const speedChips = () => chips(SPEEDS.map(s => [s, speedLabel(s)]), S.speed, 'speed');
 const menuHtml = () => {
+  const L = S.Ls[S.v];
   switch (S.menu) {
-    case 'speed': return SPEEDS.map(s => mi('speed:' + s, speedLabel(s), s === S.speed)).join('');
-    case 'more': return mi('noop', 'Fill screen') + mi('noop', 'Rotate') + mi('menu:subs', 'Subtitles') +
-      (S.v && S.Ls[S.v].sec === 'menu' ? '<hr>' + mi('menu:speed', 'Speed  ' + speedLabel(S.speed)) + mi('mute', S.muted ? 'Unmute' : 'Mute') + mi('lock', 'Lock controls') : '');
-    case 'subs': return mi('sub:off', 'Off', !S.subs) + mi('sub:on', 'English', S.subs) + mi('noop', 'English (SDH)', false) + '<hr>' + mi('noop', 'Load from file') +
-      `<div class="mi" style="cursor:default">Sync: ${S.delay > 0 ? '+' : ''}${(S.delay/1000).toFixed(1)} s<span style="flex:1"></span><span class="tb" data-act="delay:-100">−0.1</span><span class="tb" data-act="delay:100">+0.1</span></div>`;
-    case 'engine': return `<div class="hd">Auto · Media3 · Hardware</div><hr><div class="hd">Engine</div>` + ['Auto','Media3','mpv'].map((k,i) => mi('noop', k, i === 0)).join('') +
-      `<hr><div class="hd">Decoder</div>` + ['Hardware','Hardware compatible','Software'].map((k,i) => mi('noop', k, i === 0)).join('');
+    case 'speed': return hd('Playback speed') + speedChips();
+    case 'more': return (L.sec === 'menu' ? hd('Playback speed') + speedChips() + '<hr>' +
+        mi('mute', S.muted ? 'Unmute' : 'Mute', null, S.muted ? 'vol' : 'mute') + mi('lock', 'Lock controls', null, 'lock') : '') +
+      mi('menu:subs', 'Subtitles', null, 'cc', S.subs ? 'English' : 'Off') + mi('noop', 'Fill screen', null, 'fsx') + mi('noop', 'Rotate', null, 'replay');
+    case 'subs': return hd('Subtitles') + mi('sub:off', 'Off', !S.subs) + mi('sub:on', 'English', S.subs) + mi('noop', 'English (SDH)', false) + mi('noop', 'Load from file', null, 'more') +
+      '<hr>' + hd(`Sync  ${S.delay > 0 ? '+' : ''}${(S.delay/1000).toFixed(1)} s`) + `<div class="chiprow"><span class="sc" data-act="delay:-100">−0.1 s</span><span class="sc" data-act="delay:100">+0.1 s</span></div>`;
+    case 'engine': return hd('Engine') + chips([['Auto','Auto'],['Media3','Media3'],['mpv','mpv']], 'Auto', 'noop') + hd('Decoder') +
+      ['Hardware','Hardware compatible','Software'].map((k, i) => mi('noop', k, i === 0)).join('') + `<div class="hd" style="font-weight:500">Now: Media3 · Hardware</div>`;
   }
   return '';
 };
@@ -391,7 +410,10 @@ function render() {
   const port = S.orient === 'port', W = port ? 390 : 844, H = port ? 844 : 390;
   const vw = Math.min(W, H * 16 / 9), vh = vw * 9 / 16;
   const v = VARIANTS[S.v]();
-  const menu = S.menu && S.controls && !S.locked ? `<div class="menu" style="right:12px;${v.menuAt === 'top' ? 'top:56px' : 'bottom:' + (botH + 8) + 'px'};max-height:${H - 70}px;overflow:auto">${menuHtml()}</div>` : '';
+  const ms = v.L.menuStyle, rad = {circle:18, round:14, square:6}[v.L.shape];
+  const pos = ms === 'card' ? `right:12px;${v.menuAt === 'top' ? 'top:56px' : 'bottom:' + (botH + 8) + 'px'};max-height:${H - 70}px;border-radius:${rad}px` : ms === 'sheet' ? `max-height:${Math.round(H * .75)}px` : '';
+  const menu = S.menu && S.controls && !S.locked ? (ms === 'card' ? '' : '<div class="abs" style="inset:0;background:rgba(0,0,0,.35);z-index:4"></div>') +
+    `<div class="menu ${ms}" style="${pos};--acc:${acc()};font-family:Roboto,sans-serif">${menuHtml()}</div>` : '';
   screen.innerHTML =
     `<div class="scene" style="width:${vw}px;height:${vh}px">${sceneSvg(S.scene)}</div>` +
     (S.subs ? `<div class="cue" id="cue" style="font-size:${18*S.T.subS}px;bottom:28px">${CUE}</div>` : '') +
@@ -469,9 +491,9 @@ $('sliders').innerHTML = SLIDERS.map(([k, l, key, mn, mx, st]) =>
   `<div class="ctl"><label for="s-${k}">${l}</label><output id="o-${k}"></output><input type="range" id="s-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><small>${key}</small></div>`).join('');
 $('layout').innerHTML = LOPTS.map(([k, l, o]) => `<div><label for="l-${k}">${l}</label><select id="l-${k}" data-k="${k}">${o.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`).join('');
 $('lsliders').innerHTML = LSLIDERS.map(([k, l, mn, mx, st]) => `<div class="ctl"><label for="l-${k}">${l}</label><output id="lo-${k}"></output><input type="range" id="l-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"></div>`).join('');
-$('layout').addEventListener('change', e => { const k = e.target.dataset.k; if (k && S.v) { S.Ls[S.v][k] = e.target.value; render(); } });
-$('lsliders').addEventListener('input', e => { const k = e.target.dataset.k; if (k && S.v) { S.Ls[S.v][k] = +e.target.value; render(); } });
-$('resetL').addEventListener('click', () => { if (S.v) { S.Ls[S.v] = {...PRESETS[S.v]}; render(); } });
+$('layout').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { S.Ls[S.v][k] = e.target.value; render(); } });
+$('lsliders').addEventListener('input', e => { const k = e.target.dataset.k; if (k) { S.Ls[S.v][k] = +e.target.value; render(); } });
+$('resetL').addEventListener('click', () => { S.Ls[S.v] = {...PRESETS[S.v]}; render(); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[b.dataset.k] = !S[b.dataset.k]; if (b.dataset.k === 'locked' && S.locked) S.controls = true; render(); });
 $('sliders').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S.T[k] = +e.target.value; render(); });
 for (const id of ['menu','orient','scene']) $(id).addEventListener('change', e => { S[id] = e.target.value; if (id === 'menu' && S.menu) { S.controls = true; S.locked = false; } render(); });
@@ -481,7 +503,7 @@ const exportJson = () => JSON.stringify({
   variant: NAMES[S.v],
   settings: {control_scale: S.T.cs, icon_scale: S.T.is, glass_strength: S.T.glass, seek_thickness: S.T.seekT, subtitle_scale: S.T.subS, accent: S.T.accent},
   code: {scrimScale: S.T.scrim, titleSp: S.T.title, seekColor: S.T.seekColor},
-  layout: S.v ? S.Ls[S.v] : 'fixed (Current)',
+  layout: S.Ls[S.v],
 }, null, 2);
 
 function syncPanel() {
@@ -489,13 +511,13 @@ function syncPanel() {
   SLIDERS.forEach(([k]) => { const inp = $('s-' + k); if (document.activeElement !== inp) inp.value = S.T[k]; $('o-' + k).textContent = (+S.T[k]).toFixed(k === 'seekT' || k === 'title' ? 0 : 2); });
   $('menu').value = S.menu; $('orient').value = S.orient; $('scene').value = S.scene;
   $('accent').value = S.T.accent; $('seekColor').value = S.T.seekColor;
-  const L = S.v ? S.Ls[S.v] : null;
-  $('lnote').textContent = L ? `Editing ${NAMES[S.v]}. Changes stay with this preset.` : 'Current is fixed. Pick Split, Solid, Clean or Bold to edit layout and style.';
+  const L = S.Ls[S.v];
+  $('lnote').textContent = L ? `Editing ${NAMES[S.v]}. Changes stay with this preset.` : '';
   LOPTS.forEach(([k]) => { const e = $('l-' + k); e.disabled = !L; if (L) e.value = L[k]; });
   LSLIDERS.forEach(([k]) => { const e = $('l-' + k); e.disabled = !L; if (L && document.activeElement !== e) e.value = L[k]; $('lo-' + k).textContent = L ? (+L[k]).toFixed(k === 'edge' || k === 'gap' ? 0 : 2) : '–'; });
   $('json').textContent = exportJson();
 }
-function save() { try { localStorage.setItem('player-mock', JSON.stringify(S)); } catch (e) {} }
+function save() { try { localStorage.setItem('player-mock-r4', JSON.stringify(S)); } catch (e) {} }
 
 $('copy').addEventListener('click', async () => {
   const b = $('copy');
