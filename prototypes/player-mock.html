@@ -5,7 +5,7 @@
 <title>Player UI mock</title>
 <meta name="claude:search" content="An editable mock of an Android video player's control overlay, drawn inside a phone frame over a sample film still. Flip between four design variants, switch states such as paused, buffering, locked, subtitles or menus open, and tune button size, icon size, glass strength, seekbar and colours with sliders, then copy the values as JSON. A design playground or prototype picker for a media player UI.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@500;700&family=Roboto+Slab:wght@500;700&family=Roboto+Serif:opsz,wght@8..144,600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8edf0);--sub:light-dark(#55606a,#9fb0b9);--panel:light-dark(#e3ecf0,#18252c);--line:light-dark(#c4d2d9,#2c3d46);--red:#e3120b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -93,16 +93,16 @@ body.full #exitFull{display:block}body.full .proto-picker{top:4px}
 <nav class="proto-picker" aria-label="Prototype variants" data-position="top">
   <span class="proto-picker-highlight" aria-hidden="true"></span>
   <button class="proto-picker-item" data-active aria-current="true">Current</button>
-  <button class="proto-picker-item">Cinema</button>
-  <button class="proto-picker-item">Marquee</button>
   <button class="proto-picker-item">Split</button>
-  <button class="proto-picker-item">Outline</button>
+  <button class="proto-picker-item">Solid</button>
+  <button class="proto-picker-item">Clean</button>
+  <button class="proto-picker-item">Bold</button>
 </nav>
 
 <header>
-  <b>Prototype, round 2</b>
-  <h1>Player controls, round 2: Cinema</h1>
-  <p>Current is today's PlayerScreen. Cinema won round 1; the next three riff on it. Flip variants with the bar at the top or keys 1–5, tap the screen to show or hide controls, and drag the seekbar. Sliders change every variant live.</p>
+  <b>Prototype, round 3</b>
+  <h1>Player controls, round 3: Split, your way</h1>
+  <p>Current is today's PlayerScreen. The other four are starting points built from Split, mostly without glass. Pick one, then change its placement and style under Layout and style; your edits stay with that preset. Keys 1–5 flip presets, tap the screen to show or hide controls.</p>
 </header>
 
 <main>
@@ -120,13 +120,18 @@ body.full #exitFull{display:block}body.full .proto-picker{top:4px}
       <div><label for="scene">Picture</label><select id="scene"><option value="dusk">Dusk</option><option value="snow">Bright snow</option><option value="night">Night city</option></select></div>
       <div><label for="accent">Accent</label><select id="accent"></select></div>
     </div>
+    <h2>Layout and style</h2>
+    <p class="note" id="lnote" style="margin:0 0 10px"></p>
+    <div id="layout" class="two"></div>
+    <div id="lsliders" style="margin-top:12px"></div>
+    <div class="acts"><button class="sec" id="resetL">Reset this preset</button></div>
     <h2>Look</h2>
     <div id="sliders"></div>
     <div class="two"><div><label for="seekColor">Seekbar colour</label><select id="seekColor"><option value="white">White</option><option value="accent">Accent</option></select></div></div>
     <h2>Export</h2>
     <div class="acts"><button id="copy">Copy values</button><button class="sec" id="reset">Reset look</button></div>
     <pre id="json"></pre>
-    <p class="note">Values with a Settings key map straight to the app's settings; the rest are constants in PlayerScreen.kt. The mock draws the glass the way the app does (tint, inner glow, rim), with no blur, and no blur.</p>
+    <p class="note">Values with a Settings key map straight to the app's settings; the rest are constants in PlayerScreen.kt. Glass, when picked, is drawn the way the app draws it (tint, inner glow, rim, no blur). Title fonts other than Roboto need a downloadable font in the app.</p>
   </aside>
 </main>
 
@@ -151,13 +156,13 @@ const ACCENTS = {Indigo:'#818CF8',Cyan:'#22D3EE',Emerald:'#34D399',Amber:'#FBBF2
 const SPEEDS = [0.5,0.75,1,1.25,1.5,2];
 const TITLE = 'The Long Way North (2024)';
 const CUE = 'We keep walking until the river turns.';
-const NAMES = ['Current','Cinema','Marquee','Split','Outline'];
+const NAMES = ['Current','Split','Solid','Clean','Bold'];
 const NOTES = [
-  "Today's layout: glass circles, title on top, transport centred under the seekbar.",
-  'Round 1 pick: big title and time left, one accent play button.',
-  'Centred and symmetric: the same type, play as a big accent disc in the middle.',
-  'Type on top: title and time move up, the bottom keeps only the line and the buttons.',
-  'Quieter accent: outlined play, the accent moves to the progress line, end time added.',
+  "Today's layout, fixed: glass circles, title on top, transport centred under the seekbar.",
+  'Round 2 pick, glass swapped for bare icons: type on top, line and buttons at the bottom.',
+  'Solid dark rounded buttons, white play disc in the centre, times beside the line.',
+  'Bare icons, play in the middle of the picture, everything else tucked into the corners.',
+  'Accent disc play on the left, outlined buttons, centred slab title, thin bar thumb.',
 ];
 // [key, label, settings key or where it lives, min, max, step, default]
 const SLIDERS = [
@@ -169,12 +174,38 @@ const SLIDERS = [
   ['scrim','Scrim darkness','scrim alphas',0,1.6,0.05,1],
   ['title','Title size','AetherText.Title',12,28,1,18],
 ];
+
+// Every layout and style choice for the editable presets.
+const LOPTS = [
+  ['btn','Button style',[['bare','Bare icon'],['solid','Solid dark'],['outline','Outline'],['tint','Accent tint'],['glass','Glass']]],
+  ['shape','Button shape',[['circle','Circle'],['round','Rounded square'],['square','Square']]],
+  ['play','Play button',[['pill','Accent pill, labelled'],['disc','Accent disc'],['white','White disc'],['outline','Outlined pill'],['bare','Big bare icon'],['match','Like other buttons']]],
+  ['playPos','Play position',[['left','Bottom left'],['center','Bottom centre'],['middle','Centre of picture']]],
+  ['skip','Skip buttons',[['yes','Show'],['no','Hide']]],
+  ['titlePos','Title position',[['top','Top'],['bottom','Above the line'],['none','Hidden']]],
+  ['titleAlign','Title alignment',[['left','Left'],['center','Centre']]],
+  ['font','Title font',[['Roboto','Roboto'],['Roboto Condensed','Roboto Condensed'],['Roboto Slab','Roboto Slab'],['Roboto Serif','Roboto Serif']]],
+  ['weight','Title weight',[['500','Medium'],['700','Bold']]],
+  ['meta','Under the title',[['left','Time left'],['ends','Ends at'],['both','Both'],['none','Nothing']]],
+  ['time','Time labels',[['under','Under the line'],['beside','Beside the line'],['combined','Combined, by play'],['none','Hidden']]],
+  ['thumb','Seek thumb',[['circle','Circle'],['bar','Bar'],['none','None']]],
+  ['sec','Speed, CC, mute, lock',[['bottom','Bottom right'],['top','Top right'],['menu','In the More menu']]],
+  ['scrim','Shading',[['both','Top and bottom'],['bottom','Bottom only'],['dim','Dim everything'],['none','None']]],
+];
+const LSLIDERS = [['edge','Edge margin',4,40,1],['gap','Button spacing',0,32,1],['playSize','Play button size',0.7,1.6,0.05],['track','Track opacity',0,0.6,0.05]];
+const BASE = {btn:'bare',shape:'circle',play:'pill',playPos:'left',skip:'yes',titlePos:'top',titleAlign:'left',font:'Roboto',weight:'700',meta:'left',time:'under',thumb:'circle',sec:'bottom',scrim:'both',edge:16,gap:4,playSize:1,track:0.25};
+const PRESETS = [null,
+  {...BASE},
+  {...BASE, btn:'solid', shape:'round', play:'white', playPos:'center', time:'beside', meta:'ends', titlePos:'top', scrim:'bottom', gap:12},
+  {...BASE, btn:'bare', play:'bare', playPos:'middle', skip:'yes', time:'combined', meta:'none', weight:'500', sec:'top', scrim:'dim', edge:12, playSize:1.3},
+  {...BASE, btn:'outline', play:'disc', titleAlign:'center', font:'Roboto Slab', meta:'both', thumb:'bar', titlePos:'top', gap:8, track:0.35},
+];
 const CHIPS = [['playing','Playing'],['controls','Controls'],['buffering','Buffering'],['subs','Subtitles'],['locked','Locked'],['muted','Muted'],['pill','Gesture readout']];
 const LOOK = () => Object.fromEntries(SLIDERS.map(s => [s[0], s[6]]).concat([['accent','Indigo'],['seekColor','white']]));
-const FRESH = () => ({v:0,playing:true,controls:true,buffering:false,subs:true,locked:false,muted:false,pill:false,menu:'',orient:'land',scene:'dusk',pos:4385000,dur:7843000,speed:1,delay:0,T:LOOK()});
+const FRESH = () => ({v:0,playing:true,controls:true,buffering:false,subs:true,locked:false,muted:false,pill:false,menu:'',orient:'land',scene:'dusk',pos:4385000,dur:7843000,speed:1,delay:0,T:LOOK(),Ls:PRESETS.map(p => p && {...p})});
 
 let S = FRESH();
-try { const saved = JSON.parse(localStorage.getItem('player-mock') || 'null'); if (saved) S = {...S, ...saved, T:{...S.T, ...saved.T}}; } catch (e) {}
+try { const saved = JSON.parse(localStorage.getItem('player-mock') || 'null'); if (saved) S = {...S, ...saved, T:{...S.T, ...saved.T}, Ls:PRESETS.map((p, i) => p && {...p, ...(saved.Ls?.[i] || {})})}; if (S.v >= NAMES.length) S.v = 0; } catch (e) {}
 
 const $ = id => document.getElementById(id);
 const screen = $('screen'), dev = $('dev');
@@ -194,27 +225,22 @@ const bareBtn = (act, icon, label = act) => `<button class="hit" data-act="${act
 const speedPill = () => `<button class="hit" data-act="speed" style="width:${Math.max(48, 64*.7*S.T.cs)}px;height:48px"><span class="gl" style="width:${64*.7*S.T.cs}px;height:${48*.7*S.T.cs}px;font-size:14px;font-weight:500">${speedLabel(S.speed)}</span></button>`;
 const playIcon = n => ic(S.playing ? 'pause' : 'play', n);
 const fwdIcon = n => ic('replay', n, 'style="transform:scaleX(-1)"');
-const seekBar = (style, h = 48, color) => {
+const seekBar = (style, h = 48, color, thumb = 'circle', track = 0.25) => {
   const t = S.T.seekT, c = color || (S.T.seekColor === 'accent' ? acc() : '#fff'), f = frac() * 100, dragging = drag;
   const st = t + (dragging ? 2 : 0), r = t + (dragging ? 5 : 2);
-  return `<div class="seek" data-seek style="height:${h}px;${style}"><i class="tk" style="height:${st}px"></i><i class="fl" data-fill style="left:0;width:${f}%;height:${st}px;background:${c}"></i><i class="th" data-thumb style="left:${f}%;width:${r*2}px;height:${r*2}px;background:${c}"></i>${dragging ? `<i class="lb" data-lbl style="left:${f}%">${fmt(S.pos)}</i>` : ''}</div>`;
+  return `<div class="seek" data-seek style="height:${h}px;${style}"><i class="tk" style="height:${st}px;background:rgba(255,255,255,${track})"></i><i class="fl" data-fill style="left:0;width:${f}%;height:${st}px;background:${c}"></i>${thumb === 'none' && !dragging ? '' : `<i class="th" data-thumb style="left:${f}%;width:${thumb === 'bar' ? 3 : r*2}px;height:${thumb === 'bar' ? r*2 + 6 : r*2}px;border-radius:${thumb === 'bar' ? 2 : 50}${thumb === 'bar' ? 'px' : '%'};background:${c}"></i>`}${dragging ? `<i class="lb" data-lbl style="left:${f}%">${fmt(S.pos)}</i>` : ''}</div>`;
 };
 const scrims = (top, bot, topH = 30, botH = 60) => S.locked ? '' :
   `<div class="abs" style="left:0;right:0;top:0;height:${topH}%;background:linear-gradient(rgba(0,0,0,${top*S.T.scrim}),transparent)"></div>` +
   `<div class="abs" style="left:0;right:0;bottom:0;height:${botH}%;background:linear-gradient(transparent,rgba(0,0,0,${bot*S.T.scrim}))"></div>`;
 const lockedView = () => `<div class="abs bot" style="left:0;right:0;bottom:24px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="pill">Hold to unlock</span>${glassBtn('unlock', ic('lock', icz(24)), 56)}</div>`;
 
-// Shared by Cinema and its riffs.
+// Shared by the editable presets.
 const leftTxt = () => { const lm = Math.round(Math.max(0, S.dur - S.pos) / 60000 / S.speed); return (lm >= 60 ? `${Math.floor(lm/60)} h ${lm%60} min left` : `${lm} min left`) + (S.speed !== 1 ? ` at ${speedLabel(S.speed)}` : ''); };
-const endsAt = () => new Date(Date.now() + Math.max(0, S.dur - S.pos) / S.speed).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
-const cinemaScrim = () => S.locked ? '' : `<div class="abs" style="inset:0;background:linear-gradient(to top,rgba(0,0,0,${Math.min(1,.85*S.T.scrim)}) 0%,rgba(0,0,0,${.35*S.T.scrim}) 45%,transparent 70%)"></div>`;
-const cinemaTop = () => `<div class="abs row" style="left:0;right:0;top:0;padding:4px 8px">${glassBtn('back', ic('back', icz(24)))}<span style="flex:1"></span>${glassBtn('more', ic('more', icz(24)))}<span style="width:4px"></span>${glassBtn('engine', ic('gear', icz(24)))}</div>`;
-const speedText = () => `<button class="hit" data-act="speed" style="height:48px;padding:0 8px;font-size:14px;font-weight:500"><span class="bare">${speedLabel(S.speed)}</span></button>`;
-const accentPlay = () => `<button class="hit" data-act="play" style="height:48px"><span style="display:flex;align-items:center;gap:6px;height:${Math.max(36, 44*S.T.cs)}px;padding:0 ${18*S.T.cs}px 0 ${12*S.T.cs}px;border-radius:999px;background:${acc()};color:#0b0b10;font-weight:700;font-size:15px">${playIcon(icz(26))}${S.playing ? 'Pause' : 'Play'}</span></button>`;
-const cinemaRow = play => `<div class="row" style="margin-top:6px;gap:4px;flex-wrap:wrap">${play}${bareBtn('back10', ic('replay', icz(24)))}${bareBtn('fwd10', fwdIcon(icz(24)))}<span style="flex:1"></span>${speedText()}${bareBtn('subsToggle', ic('cc', icz(24)), 'Subtitles')}${bareBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}${bareBtn('lock', ic('unlock', icz(24)))}</div>`;
+const endsAt = () => 'ends ' + new Date(Date.now() + Math.max(0, S.dur - S.pos) / S.speed).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
 
 // Each variant returns the controls overlay and where its menus open.
-const VARIANTS = [
+const VARIANTS_ = [
   // Current: a straight copy of PlayerScreen.kt.
   () => ({ menuAt: 'top', html: scrims(.6, .75) + (S.locked ? lockedView() : `
     <div class="abs row" style="left:0;right:0;top:0;padding:4px 8px">
@@ -231,76 +257,91 @@ const VARIANTS = [
       </div>
     </div>`) }),
 
-  // Cinema: title and time as type, one accent button, left aligned.
-  () => ({ menuAt: 'bottom', html: cinemaScrim() + (S.locked ? lockedView() : `
-      ${cinemaTop()}
-      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 10px">
-        <div style="font-size:${Math.round(S.T.title*1.55)}px;font-weight:700;letter-spacing:-.01em;line-height:1.1;${S.orient === 'port' ? '' : 'max-width:70%'}" class="title">${TITLE}</div>
-        <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:4px">${leftTxt()}</div>
-        ${seekBar('margin-top:6px', 32)}
-        <div class="row t" style="justify-content:space-between;margin-top:-6px"><span data-pos>${fmt(S.pos)}</span><span>${fmt(S.dur)}</span></div>
-        ${cinemaRow(accentPlay())}
-      </div>`) }),
-
-  // Marquee: Cinema's type, centred and symmetric, play as a big accent disc.
+  // Editable presets: one renderer, driven by the preset's layout and style.
   () => {
-    const port = S.orient === 'port', d = 60 * S.T.cs;
-    const sideL = bareBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24))) + bareBtn('subsToggle', ic('cc', icz(24)), 'Subtitles');
-    const sideR = speedText() + bareBtn('lock', ic('unlock', icz(24)));
-    return { menuAt: 'bottom', html: cinemaScrim() + (S.locked ? lockedView() : `
-      ${cinemaTop()}
-      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 8px;text-align:center">
-        <div class="title" style="font-size:${Math.round(S.T.title*1.4)}px;font-weight:700;letter-spacing:-.01em;line-height:1.1">${TITLE}</div>
-        <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:2px">${leftTxt()}</div>
-        <div class="row" style="margin-top:4px"><span class="t" data-pos>${fmt(S.pos)}</span>${seekBar('flex:1;margin:0 12px', 32)}<span class="t">${fmt(S.dur)}</span></div>
-        <div style="position:relative;display:flex;justify-content:center;align-items:center;gap:${port ? 16 : 28}px;margin-top:2px">
-          ${port ? '' : `<span class="abs row" style="left:0">${sideL}</span>`}
-          ${bareBtn('back10', ic('replay', icz(26)))}
-          <button class="hit" data-act="play" style="width:${Math.max(48,d)}px;height:${Math.max(48,d)}px"><span style="display:flex;align-items:center;justify-content:center;width:${d}px;height:${d}px;border-radius:50%;background:${acc()};color:#0b0b10">${playIcon(icz(32))}</span></button>
-          ${bareBtn('fwd10', fwdIcon(icz(26)))}
-          ${port ? '' : `<span class="abs row" style="right:0">${sideR}</span>`}
-        </div>
-        ${port ? `<div class="row" style="justify-content:space-between"><span class="row">${sideL}</span><span class="row">${sideR}</span></div>` : ''}
+    const L = S.Ls[S.v], port = S.orient === 'port', sz = vis(48), box = Math.max(48, sz);
+    const radius = {circle:'50%', round:'28%', square:'6px'}[L.shape];
+    const skin = (w, h, pad = 0) => {
+      const r = pad ? (L.shape === 'circle' ? '999px' : radius) : radius;
+      const base = `display:flex;align-items:center;justify-content:center;gap:6px;height:${h}px;${w ? `width:${w}px;` : `padding:0 ${pad}px;`}border-radius:${r};`;
+      return {
+        bare: ['bare', base],
+        solid: ['', base + 'background:rgba(18,18,22,.82)'],
+        outline: ['', base + 'box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)'],
+        tint: ['', base + `background:color-mix(in srgb, ${acc()} 30%, rgba(10,10,14,.6))`],
+        glass: ['gl', base],
+      }[L.btn];
+    };
+    const btn = (act, icon, label = act) => { const [c, st] = skin(sz, sz); return `<button class="hit" data-act="${act}" aria-label="${label}" style="width:${box}px;height:${box}px"><span class="${c}" style="${st}">${icon}</span></button>`; };
+    const textBtn = (act, text) => { const [c, st] = skin(0, sz, 12); return `<button class="hit" data-act="${act}" style="height:${box}px;padding:0 2px;font-size:14px;font-weight:500"><span class="${c}" style="${st}">${text}</span></button>`; };
+    const ps = L.playSize, label = S.playing ? 'Pause' : 'Play';
+    const play = (() => {
+      const d = 56 * ps * S.T.cs, h = 44 * ps * S.T.cs, i = icz(28) * ps;
+      const pill = bg => `<span style="display:flex;align-items:center;gap:6px;height:${h}px;padding:0 ${18*ps}px 0 ${12*ps}px;border-radius:999px;${bg};font-weight:700;font-size:${15*ps}px">${playIcon(icz(26)*ps)}${label}</span>`;
+      const inner = {
+        pill: pill(`background:${acc()};color:#0b0b10`),
+        outline: pill('box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8)'),
+        disc: `<span style="display:flex;align-items:center;justify-content:center;width:${d}px;height:${d}px;border-radius:50%;background:${acc()};color:#0b0b10">${playIcon(i)}</span>`,
+        white: `<span style="display:flex;align-items:center;justify-content:center;width:${d}px;height:${d}px;border-radius:50%;background:#fff;color:#0b0b10">${playIcon(i)}</span>`,
+        bare: `<span class="bare">${playIcon(i * 1.3)}</span>`,
+        match: (() => { const [c, st] = skin(d, d); return `<span class="${c}" style="${st}">${playIcon(i)}</span>`; })(),
+      }[L.play];
+      return `<button class="hit" data-act="play" aria-label="${label}" style="min-width:48px;min-height:48px">${inner}</button>`;
+    })();
+    const transport = `<span class="row" style="gap:${L.playPos === 'left' ? L.gap : L.gap * 2 + 8}px">${L.skip === 'yes' ? btn('back10', ic('replay', icz(24))) : ''}${play}${L.skip === 'yes' ? btn('fwd10', fwdIcon(icz(24))) : ''}</span>`;
+    const secondary = L.sec === 'menu' ? '' : `<span class="row" style="gap:${L.gap}px">${textBtn('speed', speedLabel(S.speed))}${btn('subsToggle', ic('cc', icz(24)), 'Subtitles')}${btn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}${btn('lock', ic('unlock', icz(24)))}</span>`;
+    const metaTxt = {left: leftTxt(), ends: endsAt(), both: leftTxt() + '  ·  ' + endsAt(), none: ''}[L.meta];
+    const shadow = L.scrim === 'none' ? 'text-shadow:0 1px 4px rgba(0,0,0,.7);' : '';
+    const titleBlock = L.titlePos === 'none' ? '' : `<div style="text-align:${L.titleAlign};${shadow}">
+        <div class="title" style="${port ? 'white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;' : ''}font-family:'${L.font}',Roboto,sans-serif;font-size:${Math.round(S.T.title*1.4)}px;font-weight:${L.weight};letter-spacing:-.01em;line-height:1.15">${TITLE}</div>
+        ${metaTxt ? `<div class="t" style="font-size:13px;color:#C4C4CC;margin-top:3px">${metaTxt}</div>` : ''}</div>`;
+    const combined = `<span class="t" style="${shadow}"><span data-pos>${fmt(S.pos)}</span><span style="opacity:.65"> / ${fmt(S.dur)}</span></span>`;
+    const seek = h => seekBar('flex:1', h, null, L.thumb, L.track);
+    const seekBlock = {
+      under: `<div class="row">${seek(32)}</div><div class="row t" style="justify-content:space-between;margin-top:-6px;${shadow}"><span data-pos>${fmt(S.pos)}</span><span>${fmt(S.dur)}</span></div>`,
+      beside: `<div class="row" style="gap:12px;${shadow}"><span class="t" data-pos>${fmt(S.pos)}</span>${seek(40)}<span class="t">${fmt(S.dur)}</span></div>`,
+      combined: `<div class="row">${seek(32)}</div>`,
+      none: `<div class="row">${seek(32)}</div>`,
+    }[L.time];
+    const s = S.T.scrim;
+    const scrim = S.locked ? '' : {
+      both: `<div class="abs" style="left:0;right:0;top:0;height:40%;background:linear-gradient(rgba(0,0,0,${Math.min(1,.75*s)}),transparent)"></div><div class="abs" style="left:0;right:0;bottom:0;height:45%;background:linear-gradient(transparent,rgba(0,0,0,${Math.min(1,.8*s)}))"></div>`,
+      bottom: `<div class="abs" style="left:0;right:0;bottom:0;height:55%;background:linear-gradient(transparent,rgba(0,0,0,${Math.min(1,.85*s)}))"></div>`,
+      dim: `<div class="abs" style="inset:0;background:rgba(0,0,0,${Math.min(.9,.45*s)})"></div>`,
+      none: '',
+    }[L.scrim];
+    const bottomRow = (() => {
+      const left = L.time === 'combined' ? combined : '';
+      if (L.playPos === 'left') return `<div class="row" style="gap:${L.gap}px;flex-wrap:wrap">${transport}${left ? `<span style="margin-left:8px">${left}</span>` : ''}<span style="flex:1"></span>${L.sec === 'bottom' ? secondary : ''}</div>`;
+      const sideR = L.sec === 'bottom' ? secondary : '';
+      if (L.playPos === 'middle') return (left || sideR) ? `<div class="row" style="flex-wrap:wrap">${left}<span style="flex:1"></span>${sideR}</div>` : '';
+      return port
+        ? `<div style="display:flex;justify-content:center">${transport}</div>${(left || sideR) ? `<div class="row">${left}<span style="flex:1"></span>${sideR}</div>` : ''}`
+        : `<div style="position:relative;display:flex;justify-content:center;align-items:center;min-height:48px">${left ? `<span class="abs" style="left:0">${left}</span>` : ''}${transport}${sideR ? `<span class="abs" style="right:0">${sideR}</span>` : ''}</div>`;
+    })();
+    return { menuAt: S.menu === 'speed' && L.sec === 'bottom' ? 'bottom' : 'top', html: scrim + (S.locked ? lockedView() : `
+      <div class="abs row" style="left:0;right:0;top:0;padding:6px ${L.edge}px;align-items:flex-start;gap:${L.gap}px;flex-wrap:wrap">
+        ${btn('back', ic('back', icz(24)), 'Back')}
+        <div style="flex:1 1 ${L.titlePos === 'top' ? (port ? 55 : 30) : 0}%;padding:${L.titlePos === 'top' ? Math.max(0, box/2 - S.T.title*0.8) : 0}px 8px 0">${L.titlePos === 'top' ? titleBlock : ''}</div>
+        ${L.sec === 'top' ? secondary : ''}${btn('more', ic('more', icz(24)))}${btn('engine', ic('gear', icz(24)))}
+      </div>
+      ${L.playPos === 'middle' ? `<div class="abs" style="left:50%;top:50%;transform:translate(-50%,-50%)">${transport}</div>` : ''}
+      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 ${L.edge}px 10px;display:flex;flex-direction:column;gap:2px">
+        ${L.titlePos === 'bottom' ? `<div style="margin-bottom:4px">${titleBlock}</div>` : ''}
+        ${seekBlock}
+        ${bottomRow}
       </div>`) };
   },
-
-  // Split: the type moves to the top, so the bottom carries only the line and the transport.
-  () => ({ menuAt: 'bottom', html: (S.locked ? '' :
-      `<div class="abs" style="left:0;right:0;top:0;height:42%;background:linear-gradient(rgba(0,0,0,${Math.min(1,.8*S.T.scrim)}),transparent)"></div>` +
-      `<div class="abs" style="left:0;right:0;bottom:0;height:38%;background:linear-gradient(transparent,rgba(0,0,0,${Math.min(1,.75*S.T.scrim)}))"></div>`) +
-    (S.locked ? lockedView() : `
-      <div class="abs row" style="left:0;right:0;top:0;padding:6px 8px;align-items:flex-start">
-        ${glassBtn('back', ic('back', icz(24)))}
-        <div style="flex:1;padding:${Math.max(48, vis(48))/2 - S.T.title*0.75}px 12px 0">
-          <div class="title" style="font-size:${Math.round(S.T.title*1.4)}px;font-weight:700;letter-spacing:-.01em;line-height:1.1">${TITLE}</div>
-          <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:3px">${leftTxt()}</div>
-        </div>
-        ${glassBtn('more', ic('more', icz(24)))}<span style="width:4px"></span>${glassBtn('engine', ic('gear', icz(24)))}
-      </div>
-      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 10px">
-        ${seekBar('', 32)}
-        <div class="row t" style="justify-content:space-between;margin-top:-6px"><span data-pos>${fmt(S.pos)}</span><span>${fmt(S.dur)}</span></div>
-        ${cinemaRow(accentPlay())}
-      </div>`) }),
-
-  // Outline: Cinema's layout with the accent moved off the button onto the progress, plus the end time.
-  () => ({ menuAt: 'bottom', html: cinemaScrim() + (S.locked ? lockedView() : `
-      ${cinemaTop()}
-      <div class="abs bot" style="left:0;right:0;bottom:0;padding:0 20px 10px">
-        <div class="title" style="font-size:${Math.round(S.T.title*1.45)}px;font-weight:600;letter-spacing:-.005em;line-height:1.1;${S.orient === 'port' ? '' : 'max-width:70%'}">${TITLE}</div>
-        <div class="t" style="font-size:13px;color:#A1A1AA;margin-top:4px">${leftTxt()}<span style="opacity:.5">  ·  </span>ends ${endsAt()}</div>
-        ${seekBar('margin-top:6px', 32, acc())}
-        <div class="row t" style="justify-content:space-between;margin-top:-6px"><span data-pos>${fmt(S.pos)}</span><span>${fmt(S.dur)}</span></div>
-        ${cinemaRow(`<button class="hit" data-act="play" style="height:48px"><span class="gl" style="gap:6px;height:${Math.max(36, 44*S.T.cs)}px;padding:0 ${18*S.T.cs}px 0 ${12*S.T.cs}px;font-weight:600;font-size:15px;box-shadow:var(--gsh),inset 0 0 0 1.5px rgba(255,255,255,.7)">${playIcon(icz(26))}${S.playing ? 'Pause' : 'Play'}</span></button>`)}
-      </div>`) }),
 ];
+const VARIANTS = [VARIANTS_[0], VARIANTS_[1], VARIANTS_[1], VARIANTS_[1], VARIANTS_[1]];
 
 const chk = on => `<span class="ck">${on ? ic('check', 20) : ''}</span>`;
 const mi = (act, text, on = null) => `<div class="mi" data-act="${act}">${on === null ? '' : chk(on)}${text}</div>`;
 const menuHtml = () => {
   switch (S.menu) {
     case 'speed': return SPEEDS.map(s => mi('speed:' + s, speedLabel(s), s === S.speed)).join('');
-    case 'more': return mi('noop', 'Fill screen') + mi('noop', 'Rotate') + mi('menu:subs', 'Subtitles');
+    case 'more': return mi('noop', 'Fill screen') + mi('noop', 'Rotate') + mi('menu:subs', 'Subtitles') +
+      (S.v && S.Ls[S.v].sec === 'menu' ? '<hr>' + mi('menu:speed', 'Speed  ' + speedLabel(S.speed)) + mi('mute', S.muted ? 'Unmute' : 'Mute') + mi('lock', 'Lock controls') : '');
     case 'subs': return mi('sub:off', 'Off', !S.subs) + mi('sub:on', 'English', S.subs) + mi('noop', 'English (SDH)', false) + '<hr>' + mi('noop', 'Load from file') +
       `<div class="mi" style="cursor:default">Sync: ${S.delay > 0 ? '+' : ''}${(S.delay/1000).toFixed(1)} s<span style="flex:1"></span><span class="tb" data-act="delay:-100">−0.1</span><span class="tb" data-act="delay:100">+0.1</span></div>`;
     case 'engine': return `<div class="hd">Auto · Media3 · Hardware</div><hr><div class="hd">Engine</div>` + ['Auto','Media3','mpv'].map((k,i) => mi('noop', k, i === 0)).join('') +
@@ -385,7 +426,7 @@ function act(a) {
     case 'play': S.playing = !S.playing; break;
     case 'back10': S.pos = Math.max(0, S.pos - 10000); break;
     case 'fwd10': S.pos = Math.min(S.dur, S.pos + 10000); break;
-    case 'mute': S.muted = !S.muted; break;
+    case 'mute': S.muted = !S.muted; S.menu = ''; break;
     case 'lock': S.locked = true; S.menu = ''; break;
     case 'unlock': S.locked = false; break;
     case 'subsToggle': S.subs = !S.subs; break;
@@ -426,6 +467,11 @@ $('accent').innerHTML = Object.keys(ACCENTS).map(n => `<option>${n}</option>`).j
 $('chips').innerHTML = CHIPS.map(([k, l]) => `<button type="button" id="chip-${k}" data-k="${k}" aria-pressed="false">${l}</button>`).join('');
 $('sliders').innerHTML = SLIDERS.map(([k, l, key, mn, mx, st]) =>
   `<div class="ctl"><label for="s-${k}">${l}</label><output id="o-${k}"></output><input type="range" id="s-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><small>${key}</small></div>`).join('');
+$('layout').innerHTML = LOPTS.map(([k, l, o]) => `<div><label for="l-${k}">${l}</label><select id="l-${k}" data-k="${k}">${o.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`).join('');
+$('lsliders').innerHTML = LSLIDERS.map(([k, l, mn, mx, st]) => `<div class="ctl"><label for="l-${k}">${l}</label><output id="lo-${k}"></output><input type="range" id="l-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"></div>`).join('');
+$('layout').addEventListener('change', e => { const k = e.target.dataset.k; if (k && S.v) { S.Ls[S.v][k] = e.target.value; render(); } });
+$('lsliders').addEventListener('input', e => { const k = e.target.dataset.k; if (k && S.v) { S.Ls[S.v][k] = +e.target.value; render(); } });
+$('resetL').addEventListener('click', () => { if (S.v) { S.Ls[S.v] = {...PRESETS[S.v]}; render(); } });
 $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[b.dataset.k] = !S[b.dataset.k]; if (b.dataset.k === 'locked' && S.locked) S.controls = true; render(); });
 $('sliders').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S.T[k] = +e.target.value; render(); });
 for (const id of ['menu','orient','scene']) $(id).addEventListener('change', e => { S[id] = e.target.value; if (id === 'menu' && S.menu) { S.controls = true; S.locked = false; } render(); });
@@ -435,6 +481,7 @@ const exportJson = () => JSON.stringify({
   variant: NAMES[S.v],
   settings: {control_scale: S.T.cs, icon_scale: S.T.is, glass_strength: S.T.glass, seek_thickness: S.T.seekT, subtitle_scale: S.T.subS, accent: S.T.accent},
   code: {scrimScale: S.T.scrim, titleSp: S.T.title, seekColor: S.T.seekColor},
+  layout: S.v ? S.Ls[S.v] : 'fixed (Current)',
 }, null, 2);
 
 function syncPanel() {
@@ -442,6 +489,10 @@ function syncPanel() {
   SLIDERS.forEach(([k]) => { const inp = $('s-' + k); if (document.activeElement !== inp) inp.value = S.T[k]; $('o-' + k).textContent = (+S.T[k]).toFixed(k === 'seekT' || k === 'title' ? 0 : 2); });
   $('menu').value = S.menu; $('orient').value = S.orient; $('scene').value = S.scene;
   $('accent').value = S.T.accent; $('seekColor').value = S.T.seekColor;
+  const L = S.v ? S.Ls[S.v] : null;
+  $('lnote').textContent = L ? `Editing ${NAMES[S.v]}. Changes stay with this preset.` : 'Current is fixed. Pick Split, Solid, Clean or Bold to edit layout and style.';
+  LOPTS.forEach(([k]) => { const e = $('l-' + k); e.disabled = !L; if (L) e.value = L[k]; });
+  LSLIDERS.forEach(([k]) => { const e = $('l-' + k); e.disabled = !L; if (L && document.activeElement !== e) e.value = L[k]; $('lo-' + k).textContent = L ? (+L[k]).toFixed(k === 'edge' || k === 'gap' ? 0 : 2) : '–'; });
   $('json').textContent = exportJson();
 }
 function save() { try { localStorage.setItem('player-mock', JSON.stringify(S)); } catch (e) {} }
@@ -484,7 +535,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') setActive((S.v - 1 + VARIANTS.length) % VARIANTS.length);
 });
 
-const start = d => { if (d && d.T) S = {...S, ...d, T:{...S.T, ...d.T}}; setActive(clamp(S.v | 0, 0, VARIANTS.length - 1)); requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', ''))); };
+const start = d => { if (d && d.T) S = {...S, ...d, T:{...S.T, ...d.T}, Ls:PRESETS.map((p, i) => p && {...p, ...(d.Ls?.[i] || {})})}; setActive(clamp(S.v | 0, 0, VARIANTS.length - 1)); requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', ''))); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 document.fonts?.ready.then(() => { moveHighlight(); render(); });
 }
