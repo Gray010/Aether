@@ -137,6 +137,8 @@ fun PlayerScreen(
     var boosted by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(false) }
     var controlsHeight by remember { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf<String?>(null) }
+    val pickSubtitle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(controller::addSubtitle) }
     // Gesture readouts sit at the top, on the side where the gesture happens.
     fun show(text: String, at: Alignment = Alignment.TopCenter) { overlay = text; overlayAt = at }
 
@@ -150,8 +152,8 @@ fun PlayerScreen(
             delay(250)
         }
     }
-    LaunchedEffect(controls, state.playing, scrubbing) {
-        if (controls && state.playing && !scrubbing) {
+    LaunchedEffect(controls, state.playing, scrubbing, menu) {
+        if (controls && state.playing && !scrubbing && menu == null) {
             delay((Settings.controlsHideSeconds.value * 1000).toLong())
             controls = false
         }
@@ -316,115 +318,45 @@ fun PlayerScreen(
 
         AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
-                // Soft scrims top and bottom keep the picture visible instead of dimming all of it; none while locked.
-                if (!locked) {
-                    Box(
-                        Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.3f)
-                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))),
-                    )
-                    Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f)
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))),
-                    )
-                }
+                if (!locked) LookScrim()
                 Box(Modifier.fillMaxSize().then(if (inline) Modifier else Modifier.safeDrawingPadding())) {
                     if (locked) {
                         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Pill("Hold to unlock")
                             Spacer(Modifier.height(8.dp))
-                            GlassButton(size = 56, onClick = {}, onLongClick = { locked = false }) {
-                                Icon(AppIcons.Lock, "Unlock", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
-                            }
+                            Box(
+                                Modifier.size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f))
+                                    .pointerInput(Unit) { detectTapGestures(onLongPress = { locked = false }) },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(AppIcons.Lock, "Unlock", tint = Color.White, modifier = Modifier.size(lookIcon(24))) }
                         }
                     } else {
-                        Row(
-                            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (onBack != null) {
-                                GlassButton(size = 48, onClick = onBack) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
-                                }
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            // The Player tab prints the title under the video, so the small view keeps only the buttons.
-                            if (inline) Spacer(Modifier.weight(1f)) else Text(
-                                controller.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                fontSize = AetherText.Title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f),
-                            )
-                            SpeedMenu(controller.speed) { controller.speed = it; engine.setSpeed(it) }
-                            Spacer(Modifier.width(4.dp))
-                            MoreMenu(engine, controller, filled = zoom > 1f, onToggleFit = { zoom = if (zoom > 1f) 1f else fillZoom }, onRotate = if (inline) null else onRotate)
-                            Spacer(Modifier.width(4.dp))
-                            EngineMenu(engine, controller)
-                        }
-
-                        Column(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { controlsHeight = it.height }
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                // Own scope: the 4 Hz clock redraws only the time and the line, not every control.
-                                SeekRow(
-                                    position = { position },
-                                    durationMs = state.durationMs,
-                                    onSeek = {
-                                        scrubbing = true
-                                        position = (it * state.durationMs).toLong()
-                                        engine.seekTo(position, exact = false)
-                                    },
-                                    onSeekEnd = {
-                                        engine.seekTo(position)
-                                        scrubbing = false
-                                    },
-                                )
-                                Text(formatDuration(state.durationMs), color = Aether.Text, fontSize = AetherText.Label, fontWeight = FontWeight.Medium)
-                                if (onFullscreen != null) {
-                                    Spacer(Modifier.width(8.dp))
-                                    GlassButton(size = 48, onClick = onFullscreen) {
-                                        Icon(
-                                            if (inline) AppIcons.Fullscreen else AppIcons.FullscreenExit,
-                                            if (inline) "Full screen" else "Exit full screen",
-                                            tint = Color.White, modifier = Modifier.size(ctlIcon(24)),
-                                        )
-                                    }
-                                }
-                            }
-                            // One row under the seekbar: skip/play centred, mute left, lock right. Nothing but the picture lives in the centre.
-                            Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-                                GlassButton(size = 48, onClick = { controller.muted = !controller.muted }, modifier = Modifier.align(Alignment.CenterStart)) {
-                                    Icon(
-                                        if (controller.muted) AppIcons.VolumeOff else AppIcons.VolumeUp,
-                                        if (controller.muted) "Unmute" else "Mute",
-                                        tint = Color.White, modifier = Modifier.size(ctlIcon(24)),
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(if (inline) 8.dp else 24.dp),
-                                ) {
-                                    GlassButton(size = 48, onClick = { engine.seekTo((engine.positionMs - skipMs).coerceAtLeast(0)) }) {
-                                        Icon(AppIcons.Replay10, "Back ${Settings.skipSeconds.value} seconds", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
-                                    }
-                                    GlassButton(size = 64, primary = true, onClick = { if (state.playing) engine.pause() else engine.play() }) {
-                                        Icon(
-                                            if (state.playing) AppIcons.Pause else Icons.Filled.PlayArrow,
-                                            if (state.playing) "Pause" else "Play",
-                                            tint = Color.White, modifier = Modifier.size(ctlIcon(32)),
-                                        )
-                                    }
-                                    GlassButton(size = 48, onClick = { engine.seekTo(engine.positionMs + skipMs) }) {
-                                        Icon(
-                                            AppIcons.Replay10, "Forward ${Settings.skipSeconds.value} seconds", tint = Color.White,
-                                            modifier = Modifier.size(ctlIcon(24)).graphicsLayer(scaleX = -1f),
-                                        )
-                                    }
-                                }
-                                GlassButton(size = 48, onClick = { locked = true; controls = true }, modifier = Modifier.align(Alignment.CenterEnd)) {
-                                    Icon(AppIcons.LockOpen, "Lock controls", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
-                                }
-                            }
-                        }
+                        LookControls(
+                            title = if (inline) null else controller.title,
+                            playing = state.playing,
+                            position = { position },
+                            durationMs = state.durationMs,
+                            speed = controller.speed,
+                            muted = controller.muted,
+                            inline = inline,
+                            onBack = onBack,
+                            onFullscreen = onFullscreen,
+                            onPlayPause = { if (state.playing) engine.pause() else engine.play() },
+                            onSkip = { fwd -> engine.seekTo(if (fwd) engine.positionMs + skipMs else (engine.positionMs - skipMs).coerceAtLeast(0)) },
+                            onSeek = {
+                                scrubbing = true
+                                position = (it * state.durationMs).toLong()
+                                engine.seekTo(position, exact = false)
+                            },
+                            onSeekEnd = {
+                                engine.seekTo(position)
+                                scrubbing = false
+                            },
+                            onMute = { controller.muted = !controller.muted },
+                            onLock = { locked = true; controls = true },
+                            onMenu = { menu = it },
+                            onBottomHeight = { controlsHeight = it },
+                        )
                     }
                 }
             }
@@ -433,218 +365,53 @@ fun PlayerScreen(
         if (state.buffering) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White, strokeWidth = 3.dp)
         }
-    }
-}
-
-/**
- * Interactive pill/button look: smoked glass with an inner glow. A dark tint keeps white icons readable on any
- * frame, a soft glow just inside the rim and a brighter top edge make it read as glass. No accent colour.
- * Drawn once per size via drawWithCache; no drop shadow.
- */
-@Composable
-private fun RowScope.SeekRow(position: () -> Long, durationMs: Long, onSeek: (Float) -> Unit, onSeekEnd: () -> Unit) {
-    val now = position()
-    Text(formatDuration(now), color = Aether.Text, fontSize = AetherText.Label, fontWeight = FontWeight.Medium)
-    SeekBar(
-        fraction = if (durationMs > 0) now.toFloat() / durationMs else 0f,
-        onSeek = onSeek,
-        onSeekEnd = onSeekEnd,
-        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-        color = Color.White,
-        height = 48.dp,
-        label = { formatDuration((it * durationMs).toLong()) },
-    )
-}
-
-private fun Modifier.glass(strength: Float, shape: Shape, primary: Boolean = false): Modifier {
-    val k = strength / 0.18f // 0.18 is the default strength, which gives the reference look
-    val glow = if (primary) 0.16f else 0.10f
-    return this
-        .clip(shape)
-        .background(Aether.Glass.copy(alpha = (0.40f * k).coerceIn(0.15f, 0.9f)))
-        .drawWithCache {
-            // Both glass shapes are fully rounded (circle, 50% pill), so a round rect with r = h/2 traces them.
-            val corner = CornerRadius(size.minDimension / 2)
-            val glowColor = Color.White.copy(alpha = glow / 3)
-            // Inner glow: edge-centred strokes, half clipped away, stack brightest at the rim and fade inwards.
-            val glowWidths = listOf(5.dp.toPx(), 10.dp.toPx(), 16.dp.toPx())
-            val rimWidth = 1.dp.toPx()
-            val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.12f)))
-            onDrawBehind {
-                glowWidths.forEach { drawRoundRect(glowColor, cornerRadius = corner, style = Stroke(it)) }
-                val h = rimWidth / 2
-                drawRoundRect(
-                    rim, topLeft = Offset(h, h), size = Size(size.width - rimWidth, size.height - rimWidth),
-                    cornerRadius = CornerRadius(corner.x - h), style = Stroke(rimWidth),
-                )
-            }
-        }
-}
-
-/** Press feedback shared by every glass control: shrink a little, no ripple. */
-private fun Modifier.pressScale(pressed: Boolean): Modifier =
-    graphicsLayer { scaleX = if (pressed) 0.94f else 1f; scaleY = if (pressed) 0.94f else 1f }
-
-/** Control icon: ~70% of the base size, times the user's "Player button size" and icon size settings. */
-private fun ctlIcon(base: Int): Dp = (base * 0.7f * Settings.controlScale.value * Settings.iconScale.value).dp
-
-/** A round glass control drawn at ~70% of [size] inside a tap box of at least 48 dp. [onLongClick] replaces the tap (used by unlock). */
-@Composable
-private fun GlassButton(
-    size: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color? = null,
-    primary: Boolean = false,
-    onLongClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    val g = Settings.glassStrength.value
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    var held by remember { mutableStateOf(false) }
-    val visual = (size * 0.7f * Settings.controlScale.value).dp
-    Box(
-        modifier
-            .size(maxOf(48.dp, visual))
-            .then(
-                if (onLongClick == null) Modifier.clickable(interactionSource = source, indication = null, onClick = onClick)
-                else Modifier.pointerInput(onLongClick) {
-                    detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onLongPress = { onLongClick() })
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(visual).pressScale(pressed || held).glass(g, CircleShape, primary), contentAlignment = Alignment.Center) { content() }
-    }
-}
-
-/** The glass pill (speed), drawn at ~70% inside a tap box of at least 48 dp. */
-@Composable
-private fun GlassPill(label: String, onClick: () -> Unit) {
-    val g = Settings.glassStrength.value
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale = Settings.controlScale.value
-    Box(
-        Modifier
-            .size(width = maxOf(48f, 64f * 0.7f * scale).dp, height = 48.dp)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(width = (64f * 0.7f * scale).dp, height = (48f * 0.7f * scale).dp)
-                .pressScale(pressed).glass(g, RoundedCornerShape(50)),
-            contentAlignment = Alignment.Center,
-        ) { Text(label, color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) }
-    }
-}
-
-/** Speed: tap the pill for the list of speeds, the current one ticked. */
-@Composable
-private fun SpeedMenu(speed: Float, onPick: (Float) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        GlassPill(speedLabel(speed)) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            speeds.forEach { s ->
-                DropdownMenuItem(
-                    text = { Text(speedLabel(s)) },
-                    leadingIcon = { if (s == speed) Icon(Icons.Filled.Check, null) },
-                    onClick = { open = false; onPick(s) },
-                )
-            }
-        }
-    }
-}
-
-/** Three dots: fit/fill, rotate (full screen only) and subtitles (pick a track, load a file, and with mpv shift timing). */
-@Composable
-private fun MoreMenu(
-    engine: Engine,
-    controller: PlaybackController,
-    filled: Boolean,
-    onToggleFit: () -> Unit,
-    onRotate: (() -> Unit)?,
-) {
-    val state by engine.state.collectAsStateWithLifecycle()
-    var open by remember { mutableStateOf(false) }
-    var subtitles by remember { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(controller::addSubtitle)
-    }
-    Box {
-        GlassButton(size = 48, onClick = { open = true }) {
-            Icon(AppIcons.MoreVert, "More", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(if (filled) "Fit to screen" else "Fill screen") }, onClick = { open = false; onToggleFit() })
-            if (onRotate != null) DropdownMenuItem(text = { Text("Rotate") }, onClick = { open = false; onRotate() })
-            DropdownMenuItem(text = { Text("Subtitles") }, onClick = { open = false; subtitles = true })
-        }
-        DropdownMenu(expanded = subtitles, onDismissRequest = { subtitles = false }) {
-            DropdownMenuItem(
-                text = { Text("Off") },
-                leadingIcon = { if (state.subtitle == null) Icon(Icons.Filled.Check, null) },
-                onClick = { subtitles = false; engine.selectSubtitle(null) },
-            )
-            state.subtitles.forEach { track ->
-                DropdownMenuItem(
-                    text = { Text(track.label) },
-                    leadingIcon = { if (track.id == state.subtitle) Icon(Icons.Filled.Check, null) },
-                    onClick = { subtitles = false; engine.selectSubtitle(track.id) },
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(text = { Text("Load from file") }, onClick = { subtitles = false; pick.launch(arrayOf("*/*")) })
-            if (engine.canDelaySubtitles) {
-                val delay = controller.subtitleDelayMs
-                DropdownMenuItem(
-                    text = { Text("Sync: ${if (delay > 0) "+" else ""}${String.format(Locale.US, "%.1f", delay / 1000f)} s") },
-                    onClick = {},
-                    trailingIcon = {
-                        Row {
-                            TextButton(onClick = { controller.shiftSubtitles(-100) }) { Text("−0.1") }
-                            TextButton(onClick = { controller.shiftSubtitles(100) }) { Text("+0.1") }
+        menu?.let { kind ->
+            val close = { menu = null }
+            LookMenu(onDismiss = close) {
+                when (kind) {
+                    "speed" -> {
+                        MenuHeader("Playback speed")
+                        MenuChips(speeds.map(::speedLabel), speeds.indexOf(controller.speed)) { controller.speed = speeds[it]; engine.setSpeed(speeds[it]) }
+                    }
+                    "more" -> {
+                        if (Settings.playerExtras.value == "Menu") {
+                            MenuHeader("Playback speed")
+                            MenuChips(speeds.map(::speedLabel), speeds.indexOf(controller.speed)) { controller.speed = speeds[it]; engine.setSpeed(speeds[it]) }
+                            MenuDivider()
+                            MenuItem(if (controller.muted) "Unmute" else "Mute", if (controller.muted) AppIcons.VolumeUp else AppIcons.VolumeOff) { controller.muted = !controller.muted; close() }
+                            MenuItem("Lock controls", AppIcons.Lock) { locked = true; controls = true; close() }
                         }
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** Gear: opens the engine and decoder menu. */
-@Composable
-private fun EngineMenu(engine: Engine, controller: PlaybackController) {
-    val choice = controller.choice
-    var open by remember { mutableStateOf(false) }
-    Box {
-        GlassButton(size = 48, onClick = { open = true }) {
-            Icon(AppIcons.Settings, "Engine settings", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text(
-                (if (choice == EngineKind.AUTO) "Auto · " else "") + "${engine.kind.label} · ${engine.decoder.label}",
-                style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            HorizontalDivider()
-            Text("Engine", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            EngineKind.entries.forEach { kind ->
-                DropdownMenuItem(
-                    text = { Text(kind.label) },
-                    leadingIcon = { if (kind == choice) Icon(Icons.Filled.Check, null) },
-                    onClick = { open = false; controller.onEngineChosen(kind, engine.positionMs) },
-                )
-            }
-            HorizontalDivider()
-            Text("Decoder", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            Decoder.entries.forEach { d ->
-                DropdownMenuItem(
-                    text = { Text(d.label) },
-                    leadingIcon = { if (d == engine.decoder) Icon(Icons.Filled.Check, null) },
-                    onClick = { open = false; controller.onDecoderChosen(engine.kind, d, engine.positionMs) },
-                )
+                        MenuItem("Subtitles", AppIcons.ClosedCaption, value = state.subtitles.firstOrNull { it.id == state.subtitle }?.label ?: "Off") { menu = "subs" }
+                        MenuItem(if (zoom > 1f) "Fit to screen" else "Fill screen", AppIcons.Fullscreen) { zoom = if (zoom > 1f) 1f else fillZoom; close() }
+                        if (!inline) MenuItem("Rotate", AppIcons.ScreenRotation) { onRotate(); close() }
+                    }
+                    "subs" -> {
+                        MenuHeader("Subtitles")
+                        MenuItem("Off", checked = state.subtitle == null) { engine.selectSubtitle(null); close() }
+                        state.subtitles.forEach { track ->
+                            MenuItem(track.label, checked = track.id == state.subtitle) { engine.selectSubtitle(track.id); close() }
+                        }
+                        MenuItem("Load from file", AppIcons.Folder) { close(); pickSubtitle.launch(arrayOf("*/*")) }
+                        if (engine.canDelaySubtitles) {
+                            val delay = controller.subtitleDelayMs
+                            MenuDivider()
+                            MenuHeader("Sync  ${if (delay > 0) "+" else ""}${String.format(Locale.US, "%.1f", delay / 1000f)} s")
+                            MenuChips(listOf("−0.1 s", "+0.1 s"), -1) { controller.shiftSubtitles(if (it == 0) -100 else 100) }
+                        }
+                    }
+                    "engine" -> {
+                        val choice = controller.choice
+                        MenuHeader("Engine")
+                        MenuChips(EngineKind.entries.map { it.label }, EngineKind.entries.indexOf(choice)) {
+                            close(); controller.onEngineChosen(EngineKind.entries[it], engine.positionMs)
+                        }
+                        MenuHeader("Decoder")
+                        Decoder.entries.forEach { d ->
+                            MenuItem(d.label, checked = d == engine.decoder) { close(); controller.onDecoderChosen(engine.kind, d, engine.positionMs) }
+                        }
+                        MenuHeader("Now: ${if (choice == EngineKind.AUTO) "Auto · " else ""}${engine.kind.label} · ${engine.decoder.label}")
+                    }
+                }
             }
         }
     }

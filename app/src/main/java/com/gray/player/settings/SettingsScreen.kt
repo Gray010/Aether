@@ -70,6 +70,7 @@ import com.gray.player.data.Store
 import com.gray.player.iconSize
 import com.gray.player.player.Decoder
 import com.gray.player.player.EngineKind
+import com.gray.player.player.PlayerLook
 import com.gray.player.titleFont
 import kotlin.math.roundToInt
 
@@ -94,6 +95,7 @@ fun SettingsScreen(store: Store) {
         when (page) {
             "playback" -> playbackItems()
             "controls" -> controlsItems()
+            "look" -> lookItems()
             "gestures" -> gestureItems()
             "subtitles" -> subtitleItems()
             "library" -> libraryItems(store, layout, sort)
@@ -140,7 +142,8 @@ internal class Category(val id: String, val title: String, val summary: String, 
 
 internal val categories = listOf(
     Category("playback", "Playback", "Engine, decoder, fallbacks, resume, quality", AppIcons.Speed),
-    Category("controls", "Player controls", "Button size, glass, hide delay, skip, hold speed", AppIcons.PlayCircle),
+    Category("controls", "Player controls", "Hide delay, skip, hold speed, Player tab sound", AppIcons.PlayCircle),
+    Category("look", "Player look", "Presets, layout, buttons, title, seekbar, menus", AppIcons.Fullscreen),
     Category("gestures", "Gestures", "Swipes, double-tap, pinch, hold", AppIcons.Touch),
     Category("subtitles", "Subtitles", "Automatic subtitles and size", AppIcons.Captions),
     Category("library", "Library", "Start tab, files view, labels, hidden folders", AppIcons.Library),
@@ -302,12 +305,48 @@ private fun LazyListScope.playbackItems() {
 }
 
 private fun LazyListScope.controlsItems() {
-        item { FloatSlider("Player button size", Settings.controlScale, 0.5f..1.4f, step = 0.1f) { "${(it * 100).roundToInt()}%" } }
-        item { FloatSlider("Player glass strength", Settings.glassStrength, 0.05f..0.4f, step = 0.01f) { "${(it * 100).roundToInt()}%" } }
         item { Toggle("Mute in the Player tab", "Full screen always starts with sound", Settings.mutePlayerTab) }
         item { IntSlider("Double-tap skip", Settings.skipSeconds, 5..60, step = 5) { "$it s" } }
         item { FloatSlider("Hold speed", Settings.holdSpeed, 1.25f..4f, step = 0.25f) { "${fmt(it)}×" } }
         item { FloatSlider("Hide controls after", Settings.controlsHideSeconds, 1.5f..10f, step = 0.5f) { "${fmt(it)} s" } }
+}
+
+private fun LazyListScope.lookItems() {
+        item { ChoiceRaw("Start from", "Sets everything below; then change anything", PlayerLook.presets.map { it to it }, "", PlayerLook::apply) }
+
+        item { Section("Layout") }
+        item { Choice("Play button", null, listOf("Left", "Center", "Right", "Middle").map { it to if (it == "Middle") "Centre of picture" else it }, Settings.playerPlayPos) }
+        item { Choice("Title", null, listOf("Top" to "Top", "Bottom" to "Above the line", "None" to "Hidden"), Settings.playerTitlePos) }
+        item { Choice("Speed, subtitles, mute, lock", null, listOf("Bottom" to "Bottom", "Top" to "Top", "Menu" to "In the ⋮ menu"), Settings.playerExtras) }
+        item { Choice("Time", null, listOf("Under" to "Under the line", "Beside" to "Beside it", "Combined" to "1:13 / 2:10", "None" to "Hidden"), Settings.playerTime) }
+        item { Choice("Menus", null, listOf("Card" to "Floating card", "Sheet" to "Bottom sheet", "Side" to "Side panel"), Settings.playerMenuStyle) }
+        item { Toggle("Skip buttons", "Double-tap the sides still skips", Settings.playerSkipButtons) }
+        item { IntSlider("Edge margin", Settings.playerEdge, 4..40) { "$it dp" } }
+        item { IntSlider("Button spacing", Settings.playerGap, 0..32, step = 2) { "$it dp" } }
+
+        item { Section("Buttons") }
+        item { Choice("Style", null, listOf("Bare", "Solid", "Outline", "Tint").map { it to it }, Settings.playerButtonStyle) }
+        item { Choice("Shape", null, listOf("Circle", "Rounded", "Square").map { it to it }, Settings.playerButtonShape) }
+        item { Choice("Play button style", null, listOf("Pill" to "Accent pill", "Disc" to "Accent disc", "White" to "White disc", "Outline" to "Outlined", "Bare" to "Bare icon", "Match" to "Like the others"), Settings.playerPlayStyle) }
+        item { FloatSlider("Play button size", Settings.playerPlaySize, 0.7f..1.6f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
+        item { FloatSlider("Button size", Settings.controlScale, 0.5f..1.6f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
+        item { FloatSlider("Icon size", Settings.playerIconScale, 0.8f..2.4f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
+
+        item { Section("Title") }
+        item { Choice("Alignment", null, listOf("Left", "Center").map { it to it }, Settings.playerTitleAlign) }
+        item { Choice("Font", null, listOf("Roboto", "Condensed", "Slab").map { it to it }, Settings.playerTitleFont) }
+        item { Toggle("Bold", null, Settings.playerTitleBold) }
+        item { IntSlider("Size", Settings.playerTitleSize, 12..32) { "$it sp" } }
+        item { Choice("Under the title", null, listOf("Left" to "Time left", "Ends" to "Ends at", "Both" to "Both", "None" to "Nothing"), Settings.playerMeta) }
+
+        item { Section("Seekbar and colour") }
+        item { Swatches("Player accent", Settings.playerAccent) }
+        item { Toggle("Accent seekbar", "Off: white", Settings.playerSeekAccent) }
+        item { Choice("Thumb", null, listOf("Circle", "Bar", "None").map { it to it }, Settings.playerThumb) }
+        item { IntSlider("Thickness", Settings.seekThickness, 1..8) { "$it dp" } }
+        item { FloatSlider("Track opacity", Settings.playerTrack, 0f..0.6f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
+        item { Choice("Shading", null, listOf("Both" to "Top and bottom", "Bottom" to "Bottom", "Dim" to "Dim all", "None" to "None"), Settings.playerScrim) }
+        item { FloatSlider("Shading darkness", Settings.playerScrimStrength, 0f..1.6f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
 }
 
 private fun LazyListScope.gestureItems() {

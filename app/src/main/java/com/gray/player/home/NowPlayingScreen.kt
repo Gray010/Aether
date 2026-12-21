@@ -36,8 +36,6 @@ import com.gray.player.Aether
 import com.gray.player.AetherText
 import com.gray.player.browse.VideoTile
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.mutableIntStateOf
 import com.gray.player.iconSize
 import androidx.compose.foundation.text.KeyboardOptions
@@ -182,8 +180,7 @@ fun NowPlayingScreen(
                             "Load more", color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(Aether.Glass.copy(alpha = 0.40f))
-                                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f))), RoundedCornerShape(50))
+                                .background(Aether.Pill)
                                 .clickable { shownCount += PAGE }
                                 .padding(horizontal = 24.dp, vertical = 12.dp),
                         )
