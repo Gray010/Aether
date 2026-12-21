@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Player UI mock</title>
-<meta name="claude:search" content="An editable mock of an Android video player's control overlay, drawn inside a phone frame over a sample film still. Flip between four design variants, switch states such as paused, buffering, locked, subtitles or menus open, and tune button size, icon size, glass strength, seekbar and colours with sliders, then copy the values as JSON. A design playground or prototype picker for a media player UI.">
+<meta name="claude:search" content="An editable mock of an Android video player's control overlay, drawn inside a phone frame over a sample film still. Flip between five design presets, switch states such as paused, buffering, locked, subtitles or menus open, and tune button size, icon size, layout, seekbar and colours with sliders, then copy the values as JSON. A design playground or prototype picker for a media player UI.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@500;700&family=Roboto+Slab:wght@500;700&family=Roboto+Serif:opsz,wght@8..144,600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <style>
@@ -142,7 +142,7 @@ body.full #exitFull{display:block}body.full .proto-picker{top:4px}
     <h2>Export</h2>
     <div class="acts"><button id="copy">Copy values</button><button class="sec" id="reset">Reset look</button></div>
     <pre id="json"></pre>
-    <p class="note">Values with a Settings key map straight to the app's settings; the rest are constants in PlayerScreen.kt. Glass, when picked, is drawn the way the app draws it (tint, inner glow, rim, no blur). Title fonts other than Roboto need a downloadable font in the app.</p>
+    <p class="note">Values with a Settings key map straight to the app's settings; the rest are constants in PlayerScreen.kt. Title fonts other than Roboto need a downloadable font in the app.</p>
   </aside>
 </main>
 
@@ -179,7 +179,6 @@ const NOTES = [
 const SLIDERS = [
   ['cs','Button size','control_scale',0.6,1.6,0.05,0.8],
   ['is','Icon size','icon_scale',0.8,2.2,0.05,1.8],
-  ['glass','Glass strength','glass_strength',0.05,0.5,0.01,0.05],
   ['seekT','Seekbar thickness','seek_thickness',1,8,1,2],
   ['subS','Subtitle size','subtitle_scale',0.6,2,0.05,0.8],
   ['scrim','Shading darkness','player_scrim',0,1.6,0.05,0.8],
@@ -188,7 +187,7 @@ const SLIDERS = [
 
 // Every layout and style choice for the editable presets.
 const LOPTS = [
-  ['btn','Button style',[['bare','Bare icon'],['solid','Solid dark'],['outline','Outline'],['tint','Accent tint'],['glass','Glass']]],
+  ['btn','Button style',[['bare','Bare icon'],['solid','Solid dark'],['outline','Outline'],['tint','Accent tint']]],
   ['shape','Button shape',[['circle','Circle'],['round','Rounded square'],['square','Square']]],
   ['play','Play button',[['pill','Accent pill, labelled'],['disc','Accent disc'],['white','White disc'],['outline','Outlined pill'],['bare','Big bare icon'],['match','Like other buttons']]],
   ['playPos','Play position',[['left','Bottom left'],['center','Bottom centre'],['right','Bottom right'],['middle','Centre of picture']]],
@@ -232,10 +231,9 @@ const frac = () => S.dur ? clamp(S.pos / S.dur, 0, 1) : 0;
 // Sizes follow PlayerScreen: visual = base × 0.7 × control scale; icons also × icon scale; tap box at least 48.
 const vis = b => b * 0.7 * S.T.cs;
 const icz = b => b * 0.7 * S.T.cs * S.T.is;
-const glassBtn = (act, icon, base = 48, pri = false, iconBase = 24, label = act) =>
+const darkBtn = (act, icon, base = 48, pri = false, iconBase = 24, label = act) =>
   `<button class="hit" data-act="${act}" aria-label="${label}" style="width:${Math.max(48, vis(base))}px;height:${Math.max(48, vis(base))}px"><span class="gl${pri ? ' pri' : ''}" style="width:${vis(base)}px;height:${vis(base)}px">${icon}</span></button>`;
 const bareBtn = (act, icon, label = act) => `<button class="hit" data-act="${act}" aria-label="${label}" style="width:48px;height:48px"><span class="bare">${icon}</span></button>`;
-const speedPill = () => `<button class="hit" data-act="speed" style="width:${Math.max(48, 64*.7*S.T.cs)}px;height:48px"><span class="gl" style="width:${64*.7*S.T.cs}px;height:${48*.7*S.T.cs}px;font-size:14px;font-weight:500">${speedLabel(S.speed)}</span></button>`;
 const playIcon = n => ic(S.playing ? 'pause' : 'play', n);
 const fwdIcon = n => ic('replay', n, 'style="transform:scaleX(-1)"');
 const seekBar = (style, h = 48, color, thumb = 'circle', track = 0.25) => {
@@ -246,7 +244,7 @@ const seekBar = (style, h = 48, color, thumb = 'circle', track = 0.25) => {
 const scrims = (top, bot, topH = 30, botH = 60) => S.locked ? '' :
   `<div class="abs" style="left:0;right:0;top:0;height:${topH}%;background:linear-gradient(rgba(0,0,0,${top*S.T.scrim}),transparent)"></div>` +
   `<div class="abs" style="left:0;right:0;bottom:0;height:${botH}%;background:linear-gradient(transparent,rgba(0,0,0,${bot*S.T.scrim}))"></div>`;
-const lockedView = () => `<div class="abs bot" style="left:0;right:0;bottom:24px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="pill">Hold to unlock</span>${glassBtn('unlock', ic('lock', icz(24)), 56)}</div>`;
+const lockedView = () => `<div class="abs bot" style="left:0;right:0;bottom:24px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="pill">Hold to unlock</span>${darkBtn('unlock', ic('lock', icz(24)), 56)}</div>`;
 
 // Shared by the editable presets.
 const leftTxt = () => { const lm = Math.round(Math.max(0, S.dur - S.pos) / 60000 / S.speed); return (lm >= 60 ? `${Math.floor(lm/60)} h ${lm%60} min left` : `${lm} min left`) + (S.speed !== 1 ? ` at ${speedLabel(S.speed)}` : ''); };
@@ -254,22 +252,6 @@ const endsAt = () => 'ends ' + new Date(Date.now() + Math.max(0, S.dur - S.pos) 
 
 // Each variant returns the controls overlay and where its menus open.
 const VARIANTS_ = [
-  // Current: a straight copy of PlayerScreen.kt.
-  () => ({ menuAt: 'top', html: scrims(.6, .75) + (S.locked ? lockedView() : `
-    <div class="abs row" style="left:0;right:0;top:0;padding:4px 8px">
-      ${glassBtn('back', ic('back', icz(24)))}<span style="width:8px"></span>
-      <span class="title" style="flex:1;font-size:${S.T.title}px">${TITLE}</span>
-      ${speedPill()}<span style="width:4px"></span>${glassBtn('more', ic('more', icz(24)))}<span style="width:4px"></span>${glassBtn('engine', ic('gear', icz(24)))}
-    </div>
-    <div class="abs bot" style="left:0;right:0;bottom:0;padding:8px">
-      <div class="row" style="padding:0 8px"><span class="t" data-pos>${fmt(S.pos)}</span>${seekBar('flex:1;margin:0 8px')}<span class="t">${fmt(S.dur)}</span><span style="width:8px"></span>${glassBtn('fs', ic('fsx', icz(24)))}</div>
-      <div style="position:relative;display:flex;justify-content:center;align-items:center;padding:4px 0">
-        <span class="abs" style="left:0">${glassBtn('mute', ic(S.muted ? 'mute' : 'vol', icz(24)))}</span>
-        <span class="row" style="gap:24px">${glassBtn('back10', ic('replay', icz(24)))}${glassBtn('play', playIcon(icz(32)), 64, true)}${glassBtn('fwd10', fwdIcon(icz(24)))}</span>
-        <span class="abs" style="right:0">${glassBtn('lock', ic('unlock', icz(24)))}</span>
-      </div>
-    </div>`) }),
-
   // Editable presets: one renderer, driven by the preset's layout and style.
   () => {
     const L = S.Ls[S.v], port = S.orient === 'port', sz = vis(48), box = Math.max(48, sz);
@@ -282,7 +264,6 @@ const VARIANTS_ = [
         solid: ['', base + 'background:rgba(18,18,22,.82)'],
         outline: ['', base + 'box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)'],
         tint: ['', base + `background:color-mix(in srgb, ${acc()} 30%, rgba(10,10,14,.6))`],
-        glass: ['gl', base],
       }[L.btn];
     };
     const btn = (act, icon, label = act) => { const [c, st] = skin(sz, sz); return `<button class="hit" data-act="${act}" aria-label="${label}" style="width:${box}px;height:${box}px"><span class="${c}" style="${st}">${icon}</span></button>`; };
@@ -347,7 +328,7 @@ const VARIANTS_ = [
       </div>`) };
   },
 ];
-const VARIANTS = PRESETS.map(() => VARIANTS_[1]);
+const VARIANTS = PRESETS.map(() => VARIANTS_[0]);
 
 const chk = on => `<span class="ck">${on ? ic('check', 20) : ''}</span>`;
 const mi = (act, text, on = null, icon = '', val = '') => `<div class="mi${on ? ' on' : ''}" data-act="${act}">${on === null ? (icon ? `<span class="ic">${ic(icon, 20)}</span>` : '') : chk(on)}<span>${text}</span>${val ? `<span class="val">${val}</span>` : ''}</div>`;
@@ -388,11 +369,10 @@ const sceneSvg = k => {
 let drag = false, botH = 0;
 
 function applyLook() {
-  const k = S.T.glass / 0.18, a = clamp(0.4 * k, 0.15, 0.9);
-  const band = g => `inset 0 0 0 1px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 3px 2px rgba(255,255,255,${g}),inset 0 0 6px 4px rgba(255,255,255,${g}),inset 0 0 10px 6px rgba(255,255,255,${g})`;
-  screen.style.setProperty('--gbg', `rgba(14,16,20,${a})`);
-  screen.style.setProperty('--gsh', band(0.10/3));
-  screen.style.setProperty('--gsh2', band(0.16/3));
+  // Plain dark backing for the few fixed controls (lock screen); no glass.
+  screen.style.setProperty('--gbg', 'rgba(0,0,0,.5)');
+  screen.style.setProperty('--gsh', 'none');
+  screen.style.setProperty('--gsh2', 'none');
 }
 
 function fit() {
@@ -501,7 +481,7 @@ for (const id of ['accent','seekColor']) $(id).addEventListener('change', e => {
 
 const exportJson = () => JSON.stringify({
   variant: NAMES[S.v],
-  settings: {control_scale: S.T.cs, icon_scale: S.T.is, glass_strength: S.T.glass, seek_thickness: S.T.seekT, subtitle_scale: S.T.subS, accent: S.T.accent},
+  settings: {control_scale: S.T.cs, icon_scale: S.T.is, seek_thickness: S.T.seekT, subtitle_scale: S.T.subS, accent: S.T.accent},
   code: {scrimScale: S.T.scrim, titleSp: S.T.title, seekColor: S.T.seekColor},
   layout: S.Ls[S.v],
 }, null, 2);

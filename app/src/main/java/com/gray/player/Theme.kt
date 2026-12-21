@@ -54,8 +54,6 @@ object Aether {
     val Border: Color get() = if (Settings.showBorders.value) Color.White.copy(alpha = 0.09f) else Color.Transparent
     val BorderHi = Color.White.copy(alpha = 0.16f)
     val Danger = Color(0xFFF87171)
-    /** Tint under the player's frosted controls. */
-    val Glass = Color(0xFF0E1014)
 
     /** Folder colours stay fixed (not tied to the accent), picked by name so a folder keeps its colour. */
     private val folderColors = listOf(Color(0xFFFBBF24), Color(0xFF34D399), Color(0xFF818CF8), Color(0xFF22D3EE))

@@ -69,7 +69,7 @@ object Settings {
     // Subtitles
     val subtitlesOn = Setting("subtitles_on", true)
     val mutePlayerTab = Setting("mute_player_tab", true)
-    val subtitleScale = Setting("subtitle_scale", 1f)
+    val subtitleScale = Setting("subtitle_scale", 0.8f)
     val autoRotate = Setting("auto_rotate", true)
     val skipSeconds = Setting("skip_seconds", 10)
     val holdSpeed = Setting("hold_speed", 2f)
@@ -119,8 +119,8 @@ object Settings {
     val highlight = Setting("highlight", "Cyan")
     val background = Setting("background", "OLED")
     val cornerRadius = Setting("corner_radius", 6)
-    val seekThickness = Setting("seek_thickness", 3)
-    val controlScale = Setting("control_scale", 1f)
+    val seekThickness = Setting("seek_thickness", 2)
+    val controlScale = Setting("control_scale", 0.9f)
     val textScale = Setting("text_scale", 1f)
     /** Display size: scales everything (like the phone's DPI) inside Aether only. */
     val uiScale = Setting("ui_scale", 0.9f)
@@ -132,7 +132,32 @@ object Settings {
     val showBorders = Setting("show_borders", false)
     val showPathBar = Setting("show_path_bar", false)
     val showStoragePill = Setting("show_storage_pill", false)
-    val glassStrength = Setting("glass_strength", 0.18f)
+
+    // Player look (designed in prototypes/player-mock.html; presets in player/PlayerLook.kt)
+    val playerButtonStyle = Setting("player_button_style", "Bare") // Bare, Solid, Outline, Tint
+    val playerButtonShape = Setting("player_button_shape", "Circle") // Circle, Rounded, Square
+    val playerPlayStyle = Setting("player_play_style", "Pill") // Pill, Disc, White, Outline, Bare, Match
+    val playerPlayPos = Setting("player_play_pos", "Center") // Left, Center, Right, Middle
+    val playerSkipButtons = Setting("player_skip_buttons", false)
+    val playerTitlePos = Setting("player_title_pos", "Top") // Top, Bottom, None
+    val playerTitleAlign = Setting("player_title_align", "Center") // Left, Center
+    val playerTitleFont = Setting("player_title_font", "Slab") // Roboto, Condensed, Slab
+    val playerTitleBold = Setting("player_title_bold", true)
+    val playerTitleSize = Setting("player_title_size", 20)
+    val playerMeta = Setting("player_meta", "None") // Left, Ends, Both, None
+    val playerTime = Setting("player_time", "Combined") // Under, Beside, Combined, None
+    val playerThumb = Setting("player_thumb", "None") // Circle, Bar, None
+    val playerExtras = Setting("player_extras", "Menu") // Bottom, Top, Menu: speed, subtitles, mute, lock
+    val playerScrim = Setting("player_scrim", "Bottom") // Both, Bottom, Dim, None
+    val playerScrimStrength = Setting("player_scrim_strength", 0.8f)
+    val playerMenuStyle = Setting("player_menu_style", "Card") // Card, Sheet, Side
+    val playerEdge = Setting("player_edge", 8)
+    val playerGap = Setting("player_gap", 0)
+    val playerPlaySize = Setting("player_play_size", 1.2f)
+    val playerTrack = Setting("player_track", 0.15f)
+    val playerAccent = Setting("player_accent", "Red")
+    val playerSeekAccent = Setting("player_seek_accent", true)
+    val playerIconScale = Setting("player_icon_scale", 1.8f)
 
     /** Tile shape for [video]-sized frames; "Original" follows each video's own shape. */
     fun thumbRatio(width: Int, height: Int, original: Boolean = false): Float = when {
