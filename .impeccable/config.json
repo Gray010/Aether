@@ -1,0 +1,20 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-21T12:43:54.532Z",
+        "reason": "Mock must match the Android app, which renders in Roboto"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-21T12:43:54.541Z",
+        "reason": "Harness panel chrome only, not part of the design under review"
+      }
+    ]
+  }
+}
