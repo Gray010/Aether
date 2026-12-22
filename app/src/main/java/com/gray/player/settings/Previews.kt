@@ -46,6 +46,7 @@ import com.gray.player.browse.SectionHeader
 import com.gray.player.browse.sections
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.Chip
+import com.gray.player.browse.ChipRow
 import com.gray.player.browse.FolderArt
 import com.gray.player.browse.FolderRow
 import com.gray.player.browse.FolderTile
@@ -124,9 +125,7 @@ fun KnobPreview(kind: Preview) {
         Preview.Storage -> Mini(300, 200) { StorageMeter(23, 8, Modifier.padding(top = 8.dp)) }
         Preview.Accent -> Mini(170, 113) { AccentSample() }
         Preview.Scope -> Mini(360, 240) {
-            if (Settings.scopeStyle.value == "Tabs") ScopeTabs(1) {} else Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Folders", false, {}); Chip("All videos", true, {}); Chip("Favorites", false, {})
-            }
+            if (Settings.scopeStyle.value == "Tabs") ScopeTabs(1) {} else ChipRow(listOf("Folders", "All", "Favorites", "Network"), 1, Modifier.padding(8.dp)) {}
         }
         Preview.Search -> Mini(360, 240) {
             Box(Modifier.padding(12.dp)) {

@@ -28,7 +28,12 @@ import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,7 +110,7 @@ private val Layout.listLike get() = this == Layout.LIST || this == Layout.TREE
 
 private val layouts = listOf(Layout.GRID to "Grid", Layout.LIST to "List", Layout.BIG to "Big", Layout.TREE to "Tree")
 
-private enum class Scope(val label: String) { FOLDERS("Folders"), ALL("All videos"), FAVORITES("Favorites"), NETWORK("Network") }
+private enum class Scope(val label: String) { FOLDERS("Folders"), ALL("All"), FAVORITES("Favorites"), NETWORK("Network") }
 
 /** Asks the Files tab to show "All videos", and optionally to open the search field. */
 class FilesRequest(val search: Boolean)
@@ -226,21 +231,14 @@ fun BrowseScreen(
                 PillText("${if (showFolders) folders.size else shown.size} items")
                 if (!floating) {
                     Spacer(Modifier.weight(1f))
-                    Segmented(
-                        options = layouts.map { it.second },
-                        selected = layouts.indexOfFirst { it.first == layout },
-                        onSelect = { Settings.look.value = "Custom"; store.setLayout(layouts[it].first) },
-                    )
-                    Spacer(Modifier.weight(1f))
+                    LayoutStrip(layout) { Settings.look.value = "Custom"; store.setLayout(it) }
                     SortMenu(sort, descending, store::setSort, showHidden, onToggleHidden = { Settings.showHidden.value = !showHidden })
                 }
             }
             if (atRoot) {
                 if (Settings.scopeStyle.value == "Tabs") {
                     ScopeTabs(scope) { scope = it }
-                } else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Scope.entries.forEach { s -> Chip(s.label, scope == s.ordinal, onClick = { scope = s.ordinal }) }
-                }
+                } else ChipRow(Scope.entries.map { it.label }, scope) { scope = it }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -522,22 +520,35 @@ internal fun SearchField(query: String, onChange: (String) -> Unit, autoFocus: B
     }
 }
 
+/** The layout switch: an icon each, and the chosen one opens up to show its name. */
 @Composable
-private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(Aether.Card).border(1.dp, Aether.Border, RoundedCornerShape(10.dp)).padding(3.dp),
-    ) {
-        options.forEachIndexed { i, label ->
+internal fun LayoutStrip(selected: Layout, onSelect: (Layout) -> Unit) {
+    Row(Modifier.selectableGroup()) {
+        layouts.forEach { (layout, name) ->
+            val on = layout == selected
+            val tint = if (on) Aether.Indigo else Aether.Sub
             Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (i == selected) Aether.Hover else Aether.Card)
-                    .selectable(i == selected, role = Role.RadioButton) { onSelect(i) }.padding(horizontal = 12.dp),
+                Modifier.defaultMinSize(48.dp, 48.dp).selectable(on, role = Role.RadioButton) { onSelect(layout) }.semantics { contentDescription = name },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (i == selected) Aether.Text else Aether.Sub, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (on) Aether.Indigo.copy(alpha = 0.17f) else Color.Transparent)
+                        .padding(horizontal = if (on) 12.dp else 0.dp).animateContentSize().clearAndSetSemantics {},
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(layout.icon, null, tint = tint, modifier = Modifier.size(iconSize(18)))
+                    if (on) Text(name, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 7.dp))
+                }
             }
         }
     }
+}
+
+private val Layout.icon get() = when (this) {
+    Layout.GRID -> AppIcons.GridLine
+    Layout.LIST -> AppIcons.ListLine
+    Layout.BIG -> AppIcons.BigLine
+    Layout.TREE -> AppIcons.TreeLine
 }
 
 @Composable
@@ -550,7 +561,7 @@ internal fun ScopeTabs(selected: Int, onSelect: (Int) -> Unit) {
                     Modifier.weight(1f).heightIn(min = 48.dp).selectable(on, role = Role.Tab) { onSelect(s.ordinal) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(s.label.removeSuffix(" videos"), color = if (on) Aether.Text else Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(s.label, color = if (on) Aether.Text else Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     if (on) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(Aether.Indigo))
                 }
             }
@@ -620,13 +631,12 @@ private fun SortMenu(
         }
     }
     Box {
-        Box(Modifier.heightIn(min = 48.dp).clickable { open = true }.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { open = true }.padding(start = 10.dp), contentAlignment = Alignment.CenterEnd) {
             Text(
                 "${label(sort)} ${if (descending) "↓" else "↑"}",
                 color = Aether.Sub,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Aether.Pill).padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

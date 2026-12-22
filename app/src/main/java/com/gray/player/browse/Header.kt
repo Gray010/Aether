@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import com.gray.player.titleFont
@@ -88,7 +90,7 @@ fun ScreenHeader(
 
 /** A pill-shaped choice: drawn [Settings.chipHeight] tall, with a 48 dp tap area. */
 @Composable
-fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, fill: Boolean = false) {
     val height = Settings.chipHeight.value.dp
     val shape = RoundedCornerShape(50)
     Box(
@@ -96,12 +98,20 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifi
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.height(height).clip(shape).background(if (selected) Aether.Text else Color.Transparent)
-                .border(1.dp, if (selected) Aether.Text else Aether.BorderHi, shape).padding(horizontal = 14.dp),
+            Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier).height(height).clip(shape).background(if (selected) Aether.Text else Color.Transparent)
+                .border(1.dp, if (selected) Aether.Text else Aether.BorderHi, shape).padding(horizontal = if (fill) 4.dp else 14.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(label, color = if (selected) Aether.Oled else Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
+    }
+}
+
+/** Chips of equal width that fill the row together. */
+@Composable
+internal fun ChipRow(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.forEachIndexed { i, label -> Chip(label, i == selected, onClick = { onSelect(i) }, Modifier.weight(1f), fill = true) }
     }
 }
 
