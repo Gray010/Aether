@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -101,6 +102,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
 import com.gray.player.AetherText
 import com.gray.player.Settings
+import com.gray.player.videoAccent
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.SeekBar
 import com.gray.player.browse.formatDuration
@@ -138,6 +140,21 @@ fun PlayerScreen(
     onBack: (() -> Unit)?,
     inline: Boolean = false,
     onFullscreen: (() -> Unit)? = null,
+) {
+    CompositionLocalProvider(LocalVideoAccent provides videoAccent(controller.uri, chosenAccent)) {
+        PlayerContent(controller, engine, onVideoSize, onRotate, onBack, inline, onFullscreen)
+    }
+}
+
+@Composable
+private fun PlayerContent(
+    controller: PlaybackController,
+    engine: Engine,
+    onVideoSize: (Int, Int) -> Unit,
+    onRotate: () -> Unit,
+    onBack: (() -> Unit)?,
+    inline: Boolean,
+    onFullscreen: (() -> Unit)?,
 ) {
     val notice = controller.notice
     val context = LocalContext.current

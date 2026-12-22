@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +105,10 @@ object PlayerLook {
     }
 }
 
-internal val lookAccent: Color get() = Aether.choices[Settings.playerAccent.value] ?: Aether.Indigo
+/** The accent of the video on screen, set by [PlayerScreen]; null outside it. */
+internal val LocalVideoAccent = compositionLocalOf<Color?> { null }
+internal val chosenAccent: Color get() = Aether.choices[Settings.playerAccent.value] ?: Aether.Indigo
+internal val lookAccent: Color @Composable get() = LocalVideoAccent.current ?: chosenAccent
 private val Ink = Color(0xFF0B0B10)
 private val MenuBg = Color(0xF00E0E12)
 private val MetaColor = Color(0xFFC4C4CC)
@@ -119,6 +123,7 @@ private fun lookShape(pill: Boolean = false): Shape = when (Settings.playerButto
 }
 
 /** The button background for the chosen style; "Bare" draws nothing behind the icon. */
+@Composable
 private fun Modifier.skin(pill: Boolean = false): Modifier {
     val shape = lookShape(pill)
     return when (Settings.playerButtonStyle.value) {

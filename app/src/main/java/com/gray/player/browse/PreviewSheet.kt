@@ -66,6 +66,7 @@ import androidx.media3.exoplayer.SeekParameters
 import com.gray.player.Aether
 import com.gray.player.Settings
 import com.gray.player.data.Video
+import com.gray.player.videoAccent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -117,6 +118,7 @@ fun PreviewSheet(video: Video, favorite: Boolean, watched: Boolean, resumeMs: Lo
         }
     }
 
+    val accent = videoAccent(video.uri)
     var fraction by remember { mutableFloatStateOf(0.2f) }
     var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(player) {
@@ -132,7 +134,7 @@ fun PreviewSheet(video: Video, favorite: Boolean, watched: Boolean, resumeMs: Lo
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         SheetBody(
-            video, favorite, watched, resumeMs, Aether.Indigo, actions, positionMs = { player.currentPosition },
+            video, favorite, watched, resumeMs, accent, actions, positionMs = { player.currentPosition },
             picture = {
                 // Landscape clips get a wide box, portrait ones a square: tall enough to see, short enough to keep the buttons on screen.
                 val box = ratio.coerceIn(1f, 16f / 9f)
@@ -157,7 +159,7 @@ fun PreviewSheet(video: Video, favorite: Boolean, watched: Boolean, resumeMs: Lo
                             player.seekTo((it * player.duration.coerceAtLeast(video.durationMs)).toLong())
                         },
                         onSeekEnd = { dragging = false; player.setScrubbingModeEnabled(false) },
-                        color = Aether.Indigo, height = 48.dp,
+                        color = accent, height = 48.dp,
                         label = { formatDuration((it * player.duration.coerceAtLeast(video.durationMs)).toLong()) },
                         modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp),
                     )

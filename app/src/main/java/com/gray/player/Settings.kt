@@ -148,6 +148,8 @@ object Settings {
 
     // Appearance
     val accent = Setting("accent", "Red")
+    /** The resume card, the long-press sheet and the player take their colour from the video. */
+    val accentFromVideo = Setting("accent_from_video", false)
     val highlight = Setting("highlight", "Cyan")
     val background = Setting("background", "OLED")
     val cornerRadius = Setting("corner_radius", 13)

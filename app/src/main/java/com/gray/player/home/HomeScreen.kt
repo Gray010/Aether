@@ -76,6 +76,7 @@ import com.gray.player.data.Store
 import com.gray.player.data.Video
 import com.gray.player.data.VideoRepository
 import com.gray.player.titleFont
+import com.gray.player.videoAccent
 
 /** Landing tab: what you were watching, what's new, and the main folders; every part can be reshaped in Settings. */
 @Composable
@@ -341,6 +342,7 @@ internal fun Wall(list: List<Video>, progress: Map<String, Progress>, onOpen: (V
 internal fun Hero(video: Video, p: Progress, onResume: () -> Unit, onStart: () -> Unit) {
     val side = Settings.sideMargin.value.dp
     val shape = RoundedCornerShape(Settings.heroRadius.value.dp)
+    val accent = videoAccent(video.uri)
     Box(
         Modifier.padding(horizontal = side).padding(top = 4.dp).fillMaxWidth().aspectRatio(Settings.ratioOf(Settings.heroAspect.value))
             .clip(shape).background(Aether.Card),
@@ -355,21 +357,21 @@ internal fun Hero(video: Video, p: Progress, onResume: () -> Unit, onStart: () -
             )
             Text(listOfNotNull(leftText(p), video.quality).joinToString(" \u00B7 "), color = Color.White.copy(alpha = 0.85f), fontSize = Settings.metaSize.value.sp)
             Box(Modifier.padding(top = 10.dp, bottom = 12.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(p.fraction).background(Aether.Indigo))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(p.fraction).background(accent))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeroButton("Resume", primary = true, Modifier.weight(1f), onResume)
-                HeroButton("Start over", primary = false, Modifier.weight(1f), onStart)
+                HeroButton("Resume", primary = true, Modifier.weight(1f), accent, onResume)
+                HeroButton("Start over", primary = false, Modifier.weight(1f), accent, onStart)
             }
         }
     }
 }
 
 @Composable
-internal fun HeroButton(label: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun HeroButton(label: String, primary: Boolean, modifier: Modifier = Modifier, accent: Color = Aether.Indigo, onClick: () -> Unit) {
     Row(
         modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
-            .background(if (primary) Aether.Indigo else Color.White.copy(alpha = 0.14f))
+            .background(if (primary) accent else Color.White.copy(alpha = 0.14f))
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -384,6 +386,7 @@ internal fun HeroButton(label: String, primary: Boolean, modifier: Modifier = Mo
 @Composable
 internal fun Dock(video: Video, p: Progress, onResume: () -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(16.dp)
+    val accent = videoAccent(video.uri)
     Row(
         modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp).shadow(12.dp, shape).clip(shape).background(Aether.Pill).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -393,10 +396,10 @@ internal fun Dock(video: Video, p: Progress, onResume: () -> Unit, modifier: Mod
             Text("Continue \u00B7 ${leftText(p)}", color = Aether.Sub, fontSize = Settings.metaSize.value.sp, maxLines = 1)
             Text(video.name.substringBeforeLast('.'), color = Aether.Text, fontSize = Settings.nameSize.value.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Aether.Hover)) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(p.fraction).background(Aether.Indigo))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(p.fraction).background(accent))
             }
         }
-        Box(Modifier.size(48.dp).clip(CircleShape).background(Aether.Indigo).clickable(onClick = onResume), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(accent).clickable(onClick = onResume), contentAlignment = Alignment.Center) {
             Icon(AppIcons.Play, "Resume ${video.name}", tint = Aether.Oled, modifier = Modifier.size(28.dp))
         }
     }

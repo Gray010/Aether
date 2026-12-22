@@ -12,6 +12,7 @@ private fun pct(f: Float) = "${(f * 100).roundToInt()}%"
 
 internal fun LazyListScope.lookKnobs() {
     item { Swatches("Accent", Settings.accent, Preview.Accent) }
+    item { Toggle("Accent from video", "The resume card, long-press sheet and player use each video's own colour", Settings.accentFromVideo) }
     item { Choice("Background", null, listOf("OLED" to "OLED black", "Dark" to "Dark grey"), Settings.background, Preview.Accent) }
     item { Choice("Title font", null, opts("Slab", "Roboto", "Condensed"), Settings.titleFont, Preview.Header) }
     item { IntSlider("Title size", Settings.titleSize, 18..40, preview = Preview.Header) { "$it sp" } }
