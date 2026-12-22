@@ -83,7 +83,7 @@ fun PreviewSheet(
         ExoPlayer.Builder(context).build().apply {
             volume = 0f
             repeatMode = Player.REPEAT_MODE_ONE
-            setSeekParameters(SeekParameters.CLOSEST_SYNC)
+            setSeekParameters(SeekParameters.EXACT)
             setMediaItem(MediaItem.fromUri(video.uri), video.durationMs / 5)
             prepare()
             playWhenReady = Settings.previewAutoplay.value

@@ -65,4 +65,12 @@ class AutoPickerTest {
         queue.offer(4)
         assertEquals(listOf(1L, 3L, 4L), sent)
     }
+
+    @Test
+    fun slowDragsRollFramesAndFastOnesCoverGround() {
+        val slow = dragSeekMs(dxDp = 0.4f, tookMs = 8, fullMsPerDp = 100f) // 50 dp per second
+        assertTrue("$slow", slow in 1f..33f) // under one 30 fps frame per touch event, so none is skipped
+        assertEquals(800f, dragSeekMs(8f, 8, 100f), 0.1f)
+        assertEquals(-800f, dragSeekMs(-8f, 8, 100f), 0.1f)
+    }
 }

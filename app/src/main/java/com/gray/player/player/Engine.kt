@@ -3,6 +3,7 @@ package com.gray.player.player
 import android.net.Uri
 import android.view.SurfaceView
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.abs
 
 enum class EngineKind(val label: String) { AUTO("Auto"), MEDIA3("Media3"), MPV("mpv") }
 
@@ -59,6 +60,18 @@ class SeekQueue(private val send: (Long) -> Unit) {
     fun clear() { busy = false; next = null }
 }
 
+/** A slow drag moves the video this much per dp: half a frame at 30 fps, so frames roll by one after another. */
+private const val FINE_MS_PER_DP = 16f
+
+/** Drag speed (dp per ms) from which a swipe covers its full distance. */
+private const val FAST_DP_PER_MS = 0.6f
+
+/** How far the video moves for a finger movement: frame by frame when slow, up to [fullMsPerDp] when fast. */
+fun dragSeekMs(dxDp: Float, tookMs: Long, fullMsPerDp: Float): Float {
+    val speed = (abs(dxDp) / tookMs.coerceAtLeast(1) / FAST_DP_PER_MS).coerceAtMost(1f)
+    return dxDp * (FINE_MS_PER_DP + (fullMsPerDp - FINE_MS_PER_DP).coerceAtLeast(0f) * speed * speed)
+}
+
 /** One playback backend. Created per file; [release] it before making another. */
 interface Engine {
     val kind: EngineKind
@@ -69,7 +82,7 @@ interface Engine {
     fun attach(view: SurfaceView)
     fun play()
     fun pause()
-    /** [exact] false is a finger still dragging: playback holds and shows quick previews until an exact seek ends it. */
+    /** [exact] false is a finger still dragging: playback holds and shows the exact frame under it until an exact seek ends it. */
     fun seekTo(ms: Long, exact: Boolean = true)
     fun setSpeed(speed: Float)
     fun setMuted(muted: Boolean)

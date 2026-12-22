@@ -155,8 +155,10 @@ class Media3Engine(
     override fun seekTo(ms: Long, exact: Boolean) {
         if (released) return
         meter.reset(SystemClock.elapsedRealtime())
-        player.setScrubbingModeEnabled(!exact) // shows one frame per seek instead of restarting on every movement
-        player.setSeekParameters(if (exact) NEAR else SeekParameters.CLOSEST_SYNC)
+        // Dragging: every seek shows its exact frame, and scrubbing mode decodes on from the current one when it can.
+        // A drag also ends on the frame that is showing; only skips may take the faster nearby keyframe.
+        player.setSeekParameters(if (exact && !player.isScrubbingModeEnabled) NEAR else SeekParameters.EXACT)
+        player.setScrubbingModeEnabled(!exact)
         player.seekTo(ms)
     }
 

@@ -263,6 +263,7 @@ fun PlayerScreen(
                         val startVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
                         val startBrightness = sessionBrightness ?: systemBrightness(context)
                         var target = startPos
+                        var seekAt = startPos.toDouble()
                         var dragged = false
                         try { do {
                             val event = awaitPointerEvent()
@@ -288,12 +289,14 @@ fun PlayerScreen(
                             when (mode) {
                                 Drag.SEEK -> {
                                     val d = engine.state.value.durationMs
-                                    target = (startPos + (total.x / size.width * Settings.swipeSeekSeconds.value * 1000f).toLong())
-                                        .coerceIn(0, if (d > 0) d else Long.MAX_VALUE)
+                                    val full = Settings.swipeSeekSeconds.value * 1000f / size.width.toDp().value
+                                    val moved = dragSeekMs(change.positionChange().x.toDp().value, change.uptimeMillis - change.previousUptimeMillis, full)
+                                    seekAt = (seekAt + moved).coerceIn(0.0, if (d > 0) d.toDouble() else Double.MAX_VALUE)
+                                    target = seekAt.toLong()
                                     dragged = true
                                     engine.seekTo(target, exact = false)
-                                    val delta = (target - startPos) / 1000
-                                    show("${if (delta >= 0) "+" else "−"}${abs(delta)} s  ·  ${formatDuration(target)}")
+                                    val delta = (target - startPos) / 1000f
+                                    show("${if (delta >= 0) "+" else "−"}${String.format(Locale.US, "%.1f", abs(delta))} s  ·  ${formatDuration(target)}")
                                 }
                                 Drag.BRIGHTNESS -> {
                                     val b = (startBrightness - total.y / (size.height * 0.7f)).coerceIn(0.01f, 1f)

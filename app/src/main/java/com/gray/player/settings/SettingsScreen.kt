@@ -163,7 +163,7 @@ private fun PlayerPage() {
         Toggle("Swipe left side for brightness", Settings.gestureBrightness)
         Toggle("Swipe right side for volume", Settings.gestureVolume)
         Toggle("Swipe sideways to seek", Settings.gestureSeek)
-        if (Settings.gestureSeek.value) IntSlider("Full swipe seeks", Settings.swipeSeekSeconds, 30..600, step = 30) { "$it s" }
+        if (Settings.gestureSeek.value) IntSlider("Fast swipe seeks", Settings.swipeSeekSeconds, 30..600, step = 30) { "$it s" }
         Toggle("Double-tap sides to skip", Settings.gestureDoubleTap)
         Toggle("Pinch to zoom", Settings.gesturePinch)
         Toggle("Hold to speed up", Settings.gestureHold)

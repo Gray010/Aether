@@ -34,7 +34,7 @@ class MpvEngine(
     private var loaded = false
     private var released = false
     private val handler = Handler(Looper.getMainLooper())
-    private val previews = SeekQueue { mpv.command(arrayOf("seek", seconds(it), "absolute+keyframes")) }
+    private val previews = SeekQueue { mpv.command(arrayOf("seek", seconds(it), "absolute+exact")) }
     @Volatile private var scrubbing = false
     private var resumeAfterScrub = false
 
