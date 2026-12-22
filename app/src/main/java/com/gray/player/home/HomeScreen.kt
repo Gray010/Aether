@@ -346,11 +346,11 @@ internal fun Hero(video: Video, p: Progress, onResume: () -> Unit, onStart: () -
             .clip(shape).background(Aether.Card),
     ) {
         AsyncImage(Thumb(video.uri), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.2f to Color.Transparent, 0.65f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.94f))))
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text("Continue \u00B7 ${video.folderName}", color = Color.White.copy(alpha = 0.8f), fontSize = Settings.metaSize.value.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                video.name.substringBeforeLast('.'), color = Color.White, fontSize = 21.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold,
+                video.name.substringBeforeLast('.'), color = Color.White, fontSize = Settings.heroTitleSize.value.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(listOfNotNull(leftText(p), video.quality).joinToString(" \u00B7 "), color = Color.White.copy(alpha = 0.85f), fontSize = Settings.metaSize.value.sp)
@@ -358,20 +358,20 @@ internal fun Hero(video: Video, p: Progress, onResume: () -> Unit, onStart: () -
                 Box(Modifier.fillMaxHeight().fillMaxWidth(p.fraction).background(Aether.Indigo))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeroButton("Resume", primary = true, onResume)
-                HeroButton("Start over", primary = false, onStart)
+                HeroButton("Resume", primary = true, Modifier.weight(1f), onResume)
+                HeroButton("Start over", primary = false, Modifier.weight(1f), onStart)
             }
         }
     }
 }
 
 @Composable
-internal fun HeroButton(label: String, primary: Boolean, onClick: () -> Unit) {
+internal fun HeroButton(label: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
             .background(if (primary) Aether.Indigo else Color.White.copy(alpha = 0.14f))
-            .clickable(onClick = onClick).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (primary) {
             Icon(AppIcons.Play, null, tint = Aether.Oled, modifier = Modifier.size(22.dp))

@@ -46,6 +46,7 @@ internal fun LazyListScope.homeKnobs() {
     item { IntSlider("Rail tile width", Settings.homeRailWidth, 120..300, step = 4, preview = Preview.Recent) { "$it dp" } }
     item { IntSlider("Gap between rail tiles", Settings.railGap, 0..24, preview = Preview.Recent) { "$it dp" } }
     item { Choice("Resume card shape", null, opts("16:10", "16:9", "3:2", "4:3"), Settings.heroAspect, Preview.Continue) }
+    item { IntSlider("Resume card title size", Settings.heroTitleSize, 12..24, preview = Preview.Continue) { "$it sp" } }
     item { IntSlider("Resume card corners", Settings.heroRadius, 0..32, preview = Preview.Continue) { "$it dp" } }
 }
 

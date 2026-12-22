@@ -227,6 +227,7 @@ object Settings {
     val railGap = Setting("rail_gap", 13)
     val heroAspect = Setting("hero_aspect", "16:10")
     val heroRadius = Setting("hero_radius", 20)
+    val heroTitleSize = Setting("hero_title_size", 16)
     val folderBadge = Setting("folder_badge", 16)
     val stackPeek = Setting("stack_peek", 10)
     val treeIndent = Setting("tree_indent", 22)

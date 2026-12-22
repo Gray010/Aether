@@ -21,7 +21,7 @@ object Looks {
         "resume_bar_height" to 4.5f, "dim_alpha" to 0.3f, "thumb_blur" to 18, "card_padding" to 10, "list_thumb_width" to 96,
         "name_size" to 14, "meta_size" to 12, "title_tracking" to -0.4f, "section_size" to 17, "section_spacing" to 8,
         "header_top" to 8, "header_bottom" to 12, "chip_height" to 36, "rail_gap" to 13, "hero_aspect" to "16:10",
-        "hero_radius" to 20, "folder_badge" to 16, "stack_peek" to 10, "tree_indent" to 22, "preview_radius" to 20,
+        "hero_radius" to 20, "hero_title_size" to 16, "folder_badge" to 16, "stack_peek" to 10, "tree_indent" to 22, "preview_radius" to 20,
         "storage_style" to "Bar",
     )
 
