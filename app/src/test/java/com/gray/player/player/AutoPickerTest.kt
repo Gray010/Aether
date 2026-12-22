@@ -1,6 +1,7 @@
 package com.gray.player.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,5 +80,17 @@ class AutoPickerTest {
         assertEquals(0, dragSlackMs(5_000, 1920, 1080))
         assertEquals(20, dragSlackMs(40, 3840, 2160))
         assertEquals(2_500, dragSlackMs(-5_000, 2160, 3840))
+    }
+
+    @Test
+    fun `backward frames are decoded ahead of the finger`() {
+        val seg = 1_000L
+        assertEquals("nothing yet", 105_000L, nextReelEnd(5_000, 0, 0, seg, false))
+        assertEquals("close to the front: add before it", 4_500L, nextReelEnd(5_000, 4_500, 6_000, seg, false))
+        assertNull("enough ready", nextReelEnd(5_900, 4_500, 6_000, seg, false))
+        assertNull("start of the video", nextReelEnd(100, 0, 6_000, seg, true))
+        assertEquals("a keyframe just after the finger: add before it", 4_500L, nextReelEnd(2_000, 4_500, 6_000, seg, false))
+        assertNull("before the first frame", nextReelEnd(0, 4_500, 6_000, seg, true))
+        assertEquals("outran it: start over", 300_000L, nextReelEnd(200_000, 450_000, 600_000, seg, false))
     }
 }

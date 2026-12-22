@@ -51,8 +51,8 @@ class Media3Engine(
     private val local = uri.scheme != "http" && uri.scheme != "https"
     private val handler = Handler(Looper.getMainLooper())
     private var lastDropped = 0
-    /** Media time of the frame on screen. */
-    @Volatile private var shownMs = startMs
+    @Volatile override var shownMs = startMs
+        private set
     private var dragMs = startMs
     private val settleDrag = Runnable { if (!released && player.isScrubbingModeEnabled) dragTo(0) }
     // Media3 reports drops only in batches of 50, too late to notice a stutter, so read its counter every second.

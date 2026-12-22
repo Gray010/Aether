@@ -1,24 +1,57 @@
 # Aether
 
-Aether is an Android video player for your own files and streams, built with Kotlin and Jetpack Compose.
+Aether is an Android video player for the files on your phone, SMB shares and network streams. It is written in Kotlin with Jetpack Compose and plays through two engines, Media3 and mpv.
 
-- **Two engines:** Media3 (ExoPlayer) for light, hardware playback, and mpv (FFmpeg + libass) for everything else.
-  **Auto** starts on Media3 and moves to mpv at the same position if Media3 can't play the file.
-- **Decoders:** Hardware, Hardware compatible, Software. Pick the engine and decoder from the chip at the top of the player.
-- **Gallery browser:** folders, all videos and favorites; list, grid and big-thumbnail layouts; quality, duration,
-  new and watched badges with resume bars; sort, instant search, hidden folders; long-press for a silent preview with a scrub bar.
-- **Gestures:** swipe left side for brightness, right side for volume, sideways to seek, double-tap the sides to skip 10 s,
-  pinch to zoom, hold for 2× speed.
+**[Download the latest APK](https://github.com/Gray010/video-player/releases/latest)** (Android 10 or newer, 64-bit ARM). Open it on the phone to install. New versions install over the old one and keep your settings.
 
-## Install
+## Playback
 
-Download the APK from the [latest build](../../releases/tag/latest) and open it on the phone (Android 10 or newer, 64-bit ARM).
-Each new build installs over the previous one.
+- Media3 (ExoPlayer) handles common formats with little battery use. mpv (FFmpeg and libass) handles the rest.
+- On Auto, Aether starts with Media3. It moves to mpv at the same position if the file fails, and to a lighter decoder if frames keep dropping. It remembers what worked for each file and file type.
+- You can also pick the engine and the decoder yourself: Hardware, Hardware compatible or Software.
+- Dragging to seek shows the frames under your finger. For 4K files stored on the phone, a second decoder keeps the frames before your position in memory so slow backward drags stay smooth.
+- mpv can also remove colour banding, upscale with sharper filters and shift subtitle timing.
+
+## Gestures
+
+| Gesture | Action |
+|---|---|
+| Swipe sideways | Seek |
+| Swipe up or down on the left | Brightness |
+| Swipe up or down on the right | Volume |
+| Double-tap the left or right side | Skip back or forward |
+| Double-tap the middle | Play or pause |
+| Hold | Play faster |
+| Pinch | Zoom |
+
+All of these except the middle double-tap can be turned off in Settings.
+
+## Library
+
+- Home shows the video to resume, your folders ("Spaces") and recently added videos.
+- Files lists folders, all videos, favorites and SMB shares as a grid, list, large thumbnails or a tree, with search and sorting.
+- Long-press a video for a silent preview. Select several to favorite, share or delete them.
+- Looks are ready-made designs for the whole app. Advanced settings has the individual options behind them.
+
+## Limits
+
+- The smooth 4K backward drag doesn't cover network videos or Dolby Vision. HDR needs Android 12 or newer and a decoder that can convert it. Other videos use normal seeking.
+- 4K `.ts` files have no list of keyframes, so fast drags can still lag.
 
 ## Build
 
-`./gradlew assembleRelease` (JDK 17+, Android SDK). CI builds every push.
+You need JDK 17 or newer and the Android SDK.
+
+```sh
+./gradlew testDebugUnitTest assembleRelease
+```
+
+The APK is written to `app/build/outputs/apk/release/`.
+
+Every push to `main` publishes a [release](https://github.com/Gray010/video-player/releases). Pushes to `claude/` branches replace the `preview` pre-release.
+
+`tools/make-test-set.sh` generates short clips in many codecs, containers and subtitle formats with FFmpeg. Ready-made clips are in the [test set](https://github.com/Gray010/video-player/releases/tag/test-set).
 
 ## Licence
 
-GPL-3.0, because the app bundles mpv and FFmpeg through [libmpv-android](https://github.com/jarnedemeulemeester/libmpv-android).
+[GPL-3.0](LICENSE), because the app bundles mpv and FFmpeg through [libmpv-android](https://github.com/jarnedemeulemeester/libmpv-android).

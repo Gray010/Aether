@@ -35,8 +35,8 @@ class MpvEngine(
     private var released = false
     private val handler = Handler(Looper.getMainLooper())
     private val previews = SeekQueue(::preview)
-    /** Where the frame on screen is, while dragging. */
-    private var shownMs = startMs
+    override var shownMs = startMs
+        private set
     /** Target of the keyframe seek on its way, if it is one. */
     private var keyframeFor: Long? = null
     /** The furthest a keyframe has been from its target in this file; mpv can't tell beforehand. */
@@ -169,8 +169,10 @@ class MpvEngine(
         mpv.command(arrayOf("seek", seconds(ms), if (keyframeFor != null) "absolute+keyframes" else "absolute+exact"))
     }
 
+    private fun shownNow() = mpv.getPropertyDouble("time-pos")?.let { (it * 1000).toLong() } ?: position
+
     private fun previewShown() {
-        shownMs = mpv.getPropertyDouble("time-pos")?.let { (it * 1000).toLong() } ?: position
+        shownMs = shownNow()
         val near = keyframeFor
         if (near != null) {
             keyframeMissMs = maxOf(keyframeMissMs, near - shownMs)
@@ -257,7 +259,7 @@ class MpvEngine(
     override fun event(eventId: Int) {
         if (eventId != MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART) return
         _state.update { it.copy(buffering = false) }
-        handler.post { if (!released && scrubbing) previewShown() }
+        handler.post { if (!released) { if (scrubbing) previewShown() else shownMs = shownNow() } }
     }
 
     override fun eventEndFile(reason: Int, error: Int) {

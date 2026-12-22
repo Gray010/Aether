@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings as SystemSettings
 import android.view.SurfaceView
+import android.view.TextureView
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -182,6 +183,12 @@ fun PlayerScreen(
             controller.muted = inline && Settings.mutePlayerTab.value
         }
     }
+    // 4K files on the phone keep the frames before a drag in memory; see Reel. Over the network a second reader would starve the first.
+    var reel by remember(engine) { mutableStateOf<Reel?>(null) }
+    val uri = controller.uri
+    val reelOn = uri != null && (uri.scheme == "content" || uri.scheme == "file") && isHeavy(state.videoWidth, state.videoHeight)
+    fun drag(ms: Long) { reel?.drag(ms) ?: engine.seekTo(ms, exact = false) }
+    fun drop(ms: Long) { reel?.drop(ms) ?: engine.seekTo(ms) }
     // Leaving mid-drag must end the drag, or the video stays held.
     DisposableEffect(engine) { onDispose { if (scrubbing) { scrubbing = false; engine.seekTo(position) } } }
     // Short waits after a seek are normal; a spinner flashing each time looks like a stutter.
@@ -219,6 +226,13 @@ fun PlayerScreen(
                 factory = { SurfaceView(it).also(engine::attach) },
                 modifier = Modifier.requiredSize(fitWidth * zoom, fitHeight * zoom),
             )
+            if (reelOn) {
+                AndroidView(
+                    factory = { TextureView(it).apply { isOpaque = false; reel = Reel(it, uri!!, engine, this) } },
+                    onRelease = { reel?.release(); reel = null },
+                    modifier = Modifier.requiredSize(fitWidth * zoom, fitHeight * zoom),
+                )
+            }
         }
 
         Box(
@@ -301,7 +315,7 @@ fun PlayerScreen(
                                     seekAt = (seekAt + moved).coerceIn(0.0, if (d > 0) d.toDouble() else Double.MAX_VALUE)
                                     target = seekAt.toLong()
                                     dragged = true
-                                    engine.seekTo(target, exact = false)
+                                    drag(target)
                                     val delta = (target - startPos) / 1000f
                                     show("${if (delta >= 0) "+" else "−"}${String.format(Locale.US, "%.1f", abs(delta))} s  ·  ${formatDuration(target)}")
                                 }
@@ -323,7 +337,7 @@ fun PlayerScreen(
                             if (mode != Drag.NONE) change.consume()
                         } while (event.changes.any { it.pressed }) } finally {
                             // Also when a second finger or a closing screen cuts the drag short, or the video stays held.
-                            if (dragged) engine.seekTo(target)
+                            if (dragged) drop(target)
                         }
                         if (mode != Drag.NONE) overlay = null
                     }
@@ -380,10 +394,10 @@ fun PlayerScreen(
                             onSeek = {
                                 scrubbing = true
                                 position = (it * state.durationMs).toLong()
-                                engine.seekTo(position, exact = false)
+                                drag(position)
                             },
                             onSeekEnd = {
-                                engine.seekTo(position)
+                                drop(position)
                                 scrubbing = false
                             },
                             onMute = { controller.muted = !controller.muted },

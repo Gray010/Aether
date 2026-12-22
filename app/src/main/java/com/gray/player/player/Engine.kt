@@ -75,6 +75,9 @@ fun dragSeekMs(dxDp: Float, tookMs: Long, fullMsPerDp: Float): Float {
 /** Above about 1440p a phone can't decode every frame up to an exact one as fast as a finger moves. */
 private const val HEAVY_PIXELS = 4_000_000
 
+/** Whether [Reel] and nearby frames are needed to keep up with a drag. */
+fun isHeavy(width: Int, height: Int) = width.toLong() * height > HEAVY_PIXELS
+
 /** A drag resting this long on a nearby frame gets the exact one. */
 const val SETTLE_DRAG_MS = 120L
 
@@ -83,7 +86,7 @@ const val SETTLE_DRAG_MS = 120L
  * picture is behind ([gapMs]): slow drags stay exact, fast ones keep moving, and the picture never steps backwards.
  */
 fun dragSlackMs(gapMs: Long, width: Int, height: Int): Long =
-    if (width.toLong() * height > HEAVY_PIXELS) abs(gapMs) / 2 else 0
+    if (isHeavy(width, height)) abs(gapMs) / 2 else 0
 
 /** One playback backend. Created per file; [release] it before making another. */
 interface Engine {
@@ -91,6 +94,8 @@ interface Engine {
     val decoder: Decoder
     val state: StateFlow<EngineState>
     val positionMs: Long
+    /** Media time of the frame on screen, exact once a seek is done. */
+    val shownMs: Long
 
     fun attach(view: SurfaceView)
     fun play()
