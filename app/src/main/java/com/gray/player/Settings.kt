@@ -120,6 +120,8 @@ object Settings {
     val background = Setting("background", "OLED")
     val cornerRadius = Setting("corner_radius", 6)
     val seekThickness = Setting("seek_thickness", 3)
+    /** Where skip/play/skip sit under the seekbar: Left, Centre or Right. */
+    val playPosition = Setting("play_position", "Centre")
     val controlScale = Setting("control_scale", 1f)
     val textScale = Setting("text_scale", 1f)
     /** Display size: scales everything (like the phone's DPI) inside Aether only. */

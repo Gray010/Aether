@@ -1,23 +1,29 @@
 package com.gray.player.browse
 
-import com.gray.player.Settings
 import android.content.Intent
 import android.view.TextureView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
@@ -28,22 +34,23 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -53,6 +60,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import com.gray.player.Aether
+import com.gray.player.Settings
 import com.gray.player.data.Video
 import kotlinx.coroutines.delay
 
@@ -110,73 +118,87 @@ fun PreviewSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Aether.Card) {
-        Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding()) {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp)).background(Color.Black),
-                contentAlignment = Alignment.Center,
-            ) {
-                AndroidView(
-                    factory = { TextureView(it).also(player::setVideoTextureView) },
-                    modifier = Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 16f / 9f),
-                )
-            }
-            SeekBar(
-                fraction = fraction,
-                onSeek = {
-                    dragging = true
-                    fraction = it
-                    player.seekTo((it * video.durationMs).toLong())
-                },
-                onSeekEnd = { dragging = false },
-                modifier = Modifier.padding(top = 4.dp),
-            )
+    // Opens at full height, so every action is on screen without scrolling the sheet first.
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, containerColor = Aether.Card,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp).navigationBarsPadding()) {
             Row {
-                Text(formatDuration((fraction * video.durationMs).toLong()), style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.weight(1f))
-                Text(formatDuration(video.durationMs), style = MaterialTheme.typography.labelSmall)
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(video.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(
-                    formatDuration(video.durationMs),
-                    video.quality,
-                    if (video.width > 0) "${video.width}×${video.height}" else null,
-                    video.folderPath.trimEnd('/').ifEmpty { null },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onPlay,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Aether.Indigo, contentColor = Aether.Oled),
-                ) {
-                    Icon(Icons.Filled.PlayArrow, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (resumeMs > 0) "Resume ${formatDuration(resumeMs)}" else "Play")
+                Column(Modifier.weight(1f)) {
+                    // Landscape clips get a wide box, portrait ones a square: tall enough to see, short enough to fit.
+                    val box = ratio.coerceIn(1f, 16f / 9f)
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(box).clip(RoundedCornerShape(16.dp)).background(Color.Black),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AndroidView(
+                            factory = { TextureView(it).also(player::setVideoTextureView) },
+                            modifier = Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < box),
+                        )
+                    }
+                    SeekBar(
+                        fraction = fraction,
+                        onSeek = {
+                            dragging = true
+                            fraction = it
+                            player.seekTo((it * video.durationMs).toLong())
+                        },
+                        onSeekEnd = { dragging = false },
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Row {
+                        Text(formatDuration((fraction * video.durationMs).toLong()), style = MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.weight(1f))
+                        Text(formatDuration(video.durationMs), style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(video.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(
+                            video.quality,
+                            if (video.width > 0) "${video.width}×${video.height}" else null,
+                            video.folderPath.trimEnd('/').ifEmpty { null },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                OutlinedButton(onClick = onToggleFavorite) {
-                    Icon(if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (favorite) "Unfavorite" else "Favorite")
-                }
-                OutlinedButton(onClick = {
-                    val send = Intent(Intent.ACTION_SEND).setType("video/*")
-                        .putExtra(Intent.EXTRA_STREAM, video.uri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    context.startActivity(Intent.createChooser(send, null))
-                }) {
-                    Icon(Icons.Filled.Share, "Share")
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.width(68.dp)) {
+                    SheetAction(if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (favorite) "Unfavorite" else "Favorite", onClick = onToggleFavorite)
+                    SheetAction(Icons.Filled.Share, "Share") {
+                        val send = Intent(Intent.ACTION_SEND).setType("video/*")
+                            .putExtra(Intent.EXTRA_STREAM, video.uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        context.startActivity(Intent.createChooser(send, null))
+                    }
+                    SheetAction(Icons.Filled.CheckCircle, "Select", onClick = onSelect)
+                    SheetAction(Icons.Filled.Edit, "Rename", onClick = onRename)
+                    SheetAction(Icons.Filled.Delete, "Delete", color = Aether.Danger, onClick = onDelete)
                 }
             }
-            Row(Modifier.padding(top = 8.dp)) {
-                TextButton(onClick = onSelect) { Text("Select", color = Aether.Text) }
-                TextButton(onClick = onRename) { Text("Rename", color = Aether.Text) }
-                TextButton(onClick = onDelete) { Text("Delete", color = Aether.Danger) }
+            Button(
+                onClick = onPlay,
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp, end = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Aether.Indigo, contentColor = Aether.Oled),
+            ) {
+                Icon(Icons.Filled.PlayArrow, null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (resumeMs > 0) "Resume ${formatDuration(resumeMs)}" else "Play")
             }
-            Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+/** One action in the column beside the preview: icon over its name. */
+@Composable
+private fun SheetAction(icon: ImageVector, label: String, color: Color = Aether.Text, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+        Text(label, color = color, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
     }
 }

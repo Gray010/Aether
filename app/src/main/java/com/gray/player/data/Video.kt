@@ -42,7 +42,8 @@ data class Folder(
 ) {
     // Computed once: sorting and every tile read these, and a folder can hold thousands of videos.
     val totalSize: Long = videos.sumOf { it.size }
-    val latest: Video = videos.maxBy { it.dateAdded }
+    // Lazy: the tree view makes video-less parent folders, which have no latest video.
+    val latest: Video by lazy { videos.maxBy { it.dateAdded } }
 
     /** The folder this one sits in, e.g. "Movies" for Movies/Trips/; top-level folders sit in storage. */
     val parent: String get() = path.trim('/').split('/').dropLast(1).lastOrNull()?.takeIf { it.isNotBlank() } ?: "Internal storage"

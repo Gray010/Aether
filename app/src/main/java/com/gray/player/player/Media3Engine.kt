@@ -2,6 +2,8 @@ package com.gray.player.player
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.SurfaceView
 import androidx.media3.common.AudioAttributes
@@ -39,7 +41,29 @@ class Media3Engine(
     private val _state = MutableStateFlow(EngineState())
     override val state: StateFlow<EngineState> = _state.asStateFlow()
 
-    private val meter = StutterMeter()
+    private val meter = StutterMeter().apply { reset(SystemClock.elapsedRealtime()) }
+    private var normalSpeed = true
+    private var wasReady = false
+    // A slow network also rebuffers, and another decoder can't fix that.
+    private val local = uri.scheme != "http" && uri.scheme != "https"
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastDropped = 0
+    // Media3 reports drops only in batches of 50, too late to notice a stutter, so read its counter every second.
+    private val pollDrops = object : Runnable {
+        override fun run() {
+            val now = player.videoDecoderCounters?.run { ensureUpdated(); droppedBufferCount } ?: 0
+            val delta = now - lastDropped // negative when the decoder restarted and counts from zero
+            lastDropped = now
+            if (delta > 0) _state.update { it.copy(dropped = it.dropped + delta) }
+            countStutter(delta)
+            handler.postDelayed(this, 1_000)
+        }
+    }
+
+    private fun countStutter(frames: Int) {
+        // Faster than normal speed drops frames by design.
+        if (normalSpeed && meter.add(frames, SystemClock.elapsedRealtime())) _state.update { it.copy(stutter = true) }
+    }
 
     // Declared before init: init builds the media item from it.
     private val external = mutableListOf<MediaItem.SubtitleConfiguration>()
@@ -62,6 +86,11 @@ class Media3Engine(
                         durationMs = player.duration.takeIf { d -> d != C.TIME_UNSET } ?: it.durationMs,
                     )
                 }
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_BUFFERING && wasReady && local) countStutter(StutterMeter.FREEZE)
+                wasReady = playbackState == Player.STATE_READY
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -98,8 +127,8 @@ class Media3Engine(
             }
         })
         player.addAnalyticsListener(object : AnalyticsListener {
-            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
-                if (meter.add(droppedFrames, SystemClock.elapsedRealtime())) _state.update { it.copy(stutter = true) }
+            override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+                if (local) countStutter(StutterMeter.FREEZE)
             }
         })
         // Show subtitles in the phone's language by default, and untagged ones too.
@@ -111,6 +140,7 @@ class Media3Engine(
         player.setMediaItem(item(), startMs)
         player.prepare()
         player.playWhenReady = true
+        handler.postDelayed(pollDrops, 1_000)
     }
 
     override val positionMs: Long get() = player.currentPosition
@@ -120,14 +150,22 @@ class Media3Engine(
     override fun pause() = player.pause()
 
     override fun seekTo(ms: Long, exact: Boolean) {
+        meter.reset(SystemClock.elapsedRealtime())
         player.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
         player.seekTo(ms)
-        meter.reset() // seeking drops frames by design
     }
 
-    override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
+    override fun setSpeed(speed: Float) {
+        normalSpeed = speed <= 1f
+        meter.reset(SystemClock.elapsedRealtime())
+        player.setPlaybackSpeed(speed)
+    }
+
     override fun setMuted(muted: Boolean) { player.volume = if (muted) 0f else 1f }
-    override fun release() = player.release()
+    override fun release() {
+        handler.removeCallbacks(pollDrops)
+        player.release()
+    }
 
     private fun item() = MediaItem.Builder().setUri(uri).setSubtitleConfigurations(external).build()
 
@@ -151,6 +189,7 @@ class Media3Engine(
         }
         external += MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(mime).setLabel(name.substringBeforeLast('.'))
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+        meter.reset(SystemClock.elapsedRealtime())
         val at = player.currentPosition
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()

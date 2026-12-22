@@ -63,12 +63,23 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, onPlay: (Uri, String) -> Unit) 
     var serverId by rememberSaveable { mutableStateOf<String?>(null) }
     var path by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<SmbServer?>(null) }
+    var removing by remember { mutableStateOf<SmbServer?>(null) }
     val server = list.firstOrNull { it.id == serverId }
 
     BackHandler(enabled = server != null) {
         if (path.isEmpty()) serverId = null else path = path.substringBeforeLast('\\', "")
     }
     editing?.let { s -> ServerDialog(s, onDismiss = { editing = null }) { servers.save(it); editing = null } }
+
+    removing?.let { s ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Remove ${s.label}?") },
+            text = { Text("Its saved address and password are forgotten. Files on the share stay.") },
+            confirmButton = { TextButton(onClick = { servers.remove(s.id); removing = null }) { Text("Remove", color = Aether.Danger) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+        )
+    }
 
     if (server == null) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 24.dp)) {
@@ -84,7 +95,7 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, onPlay: (Uri, String) -> Unit) 
                         Text(s.user.ifBlank { "Guest" }, color = Aether.Dim, fontSize = 12.sp)
                     }
                     TextButton(onClick = { editing = s }) { Text("Edit", color = Aether.Sub) }
-                    IconButton(onClick = { servers.remove(s.id) }) { Icon(Icons.Filled.Delete, "Remove ${s.label}", tint = Aether.Dim) }
+                    IconButton(onClick = { removing = s }) { Icon(Icons.Filled.Delete, "Remove ${s.label}", tint = Aether.Dim) }
                 }
             }
             item {

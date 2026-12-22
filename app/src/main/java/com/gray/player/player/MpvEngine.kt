@@ -26,7 +26,8 @@ class MpvEngine(
     override val state: StateFlow<EngineState> = _state.asStateFlow()
 
     @Volatile private var position = startMs
-    private val meter = StutterMeter()
+    private val meter = StutterMeter().apply { reset(SystemClock.elapsedRealtime()) }
+    @Volatile private var normalSpeed = true
     private val lastDrops = mutableMapOf<String, Long>()
     private var loaded = false
     private var released = false
@@ -124,11 +125,16 @@ class MpvEngine(
 
     override fun seekTo(ms: Long, exact: Boolean) {
         position = ms
-        meter.reset()
+        meter.reset(SystemClock.elapsedRealtime())
         mpv.command(arrayOf("seek", seconds(ms), if (exact) "absolute+exact" else "absolute+keyframes"))
     }
 
-    override fun setSpeed(speed: Float) = mpv.setPropertyDouble("speed", speed.toDouble())
+    override fun setSpeed(speed: Float) {
+        normalSpeed = speed <= 1f // faster than normal drops frames by design
+        meter.reset(SystemClock.elapsedRealtime())
+        mpv.setPropertyDouble("speed", speed.toDouble())
+    }
+
     override fun setMuted(muted: Boolean) = mpv.setPropertyBoolean("mute", muted)
 
     override fun release() {
@@ -181,7 +187,8 @@ class MpvEngine(
             "video-params/h" -> _state.update { it.copy(videoHeight = value.toInt()) }
             "frame-drop-count", "decoder-frame-drop-count" -> {
                 val delta = value - (lastDrops.put(property, value) ?: value)
-                if (meter.add(delta.toInt(), SystemClock.elapsedRealtime())) _state.update { it.copy(stutter = true) }
+                if (delta > 0) _state.update { it.copy(dropped = it.dropped + delta.toInt()) }
+                if (normalSpeed && meter.add(delta.toInt(), SystemClock.elapsedRealtime())) _state.update { it.copy(stutter = true) }
             }
         }
     }

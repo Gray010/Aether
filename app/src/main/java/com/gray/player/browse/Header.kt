@@ -97,16 +97,18 @@ fun StoragePill() {
 
 /**
  * A top bar that slides away as the list scrolls down and comes back as soon as you scroll up.
- * [content] gets the bar's height to use as top padding, and where the bar's bottom edge is right now (px).
+ * It moves only as far as the list really scrolls, so a list that fits the screen keeps its bar.
+ * A new [key] (another folder or page) brings the bar back. [content] gets the bar's height to use as top padding, and where the bar's bottom edge is right now (px).
  */
 @Composable
-fun CollapsingHeader(header: @Composable () -> Unit, content: @Composable (top: Dp, barBottom: () -> Int) -> Unit) {
+fun CollapsingHeader(key: Any? = null, header: @Composable () -> Unit, content: @Composable (top: Dp, barBottom: () -> Int) -> Unit) {
     var height by remember { mutableIntStateOf(0) }
-    var offset by remember { mutableFloatStateOf(0f) }
-    val connection = remember {
+    var offset by remember(key) { mutableFloatStateOf(0f) }
+    val connection = remember(key) {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                offset = (offset + available.y).coerceIn(-height.toFloat(), 0f)
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Leftover downward pull at the top also reveals the bar, in case the list shrank while it was hidden.
+                offset = (offset + consumed.y + available.y.coerceAtLeast(0f)).coerceIn(-height.toFloat(), 0f)
                 return Offset.Zero
             }
         }

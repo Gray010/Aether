@@ -38,6 +38,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -137,7 +142,7 @@ fun WebScreen(
                     n.label.take(22),
                     TextStyle(
                         color = if (n.video != null) Aether.Sub else Aether.Text,
-                        fontSize = if (n.video != null) 10.sp else 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (n.video != null) FontWeight.Normal else FontWeight.Medium,
                     ),
                 )
@@ -168,16 +173,16 @@ fun WebScreen(
             Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ZoomButton("+") { scale = (scale * 1.25f).coerceAtMost(3f) }
-            ZoomButton("−") { scale = (scale / 1.25f).coerceAtLeast(0.4f) }
+            ZoomButton("+", "Zoom in") { scale = (scale * 1.25f).coerceAtMost(3f) }
+            ZoomButton("−", "Zoom out") { scale = (scale / 1.25f).coerceAtLeast(0.4f) }
         }
     }
 }
 
 @Composable
-private fun ZoomButton(label: String, onClick: () -> Unit) {
+private fun ZoomButton(label: String, name: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(Aether.Pill).border(1.dp, Aether.Border, CircleShape).clickable(onClick = onClick),
+        Modifier.size(48.dp).semantics(mergeDescendants = true) { contentDescription = name; role = Role.Button }.clip(CircleShape).background(Aether.Pill).border(1.dp, Aether.Border, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = Aether.Text, fontSize = 18.sp) }
+    ) { Text(label, color = Aether.Text, fontSize = 18.sp, modifier = Modifier.clearAndSetSemantics {}) }
 }

@@ -3,7 +3,9 @@ package com.gray.player.player
 import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
+import android.provider.Settings as SystemSettings
 import android.view.SurfaceView
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -106,6 +108,17 @@ private val skipMs get() = Settings.skipSeconds.value * 1000L
 private val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 private fun speedLabel(s: Float) = "${s.toString().removeSuffix(".0")}×"
 
+/** Brightness chosen by swiping in the player, 0..1; null until then. Lives as long as the app process. */
+private var sessionBrightness: Float? = null
+
+private fun Activity.setBrightness(value: Float) {
+    window.attributes = window.attributes.apply { screenBrightness = value }
+}
+
+/** Where the first swipe starts from, so the screen doesn't jump. */
+private fun systemBrightness(context: Context): Float =
+    (SystemSettings.System.getInt(context.contentResolver, SystemSettings.System.SCREEN_BRIGHTNESS, 128) / 255f).coerceIn(0.01f, 1f)
+
 private enum class Drag { NONE, SEEK, BRIGHTNESS, VOLUME, ZOOM }
 
 /**
@@ -163,10 +176,10 @@ fun PlayerScreen(
             controller.muted = inline && Settings.mutePlayerTab.value
         }
     }
-    // Brightness swipes change the window; put it back when the player goes away.
+    // The brightness set by swiping beats the system's for every video until the app closes; menus use the system's.
     DisposableEffect(activity) {
-        val original = activity.window.attributes.screenBrightness
-        onDispose { activity.window.attributes = activity.window.attributes.apply { screenBrightness = original } }
+        sessionBrightness?.let(activity::setBrightness)
+        onDispose { activity.setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) }
     }
     LaunchedEffect(notice) {
         if (notice != null) {
@@ -240,7 +253,7 @@ fun PlayerScreen(
                         val startPos = engine.positionMs
                         val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                         val startVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                        val startBrightness = activity.window.attributes.screenBrightness.takeIf { it >= 0 } ?: 0.5f
+                        val startBrightness = sessionBrightness ?: systemBrightness(context)
                         var target = startPos
                         do {
                             val event = awaitPointerEvent()
@@ -274,7 +287,8 @@ fun PlayerScreen(
                                 }
                                 Drag.BRIGHTNESS -> {
                                     val b = (startBrightness - total.y / (size.height * 0.7f)).coerceIn(0.01f, 1f)
-                                    activity.window.attributes = activity.window.attributes.apply { screenBrightness = b }
+                                    sessionBrightness = b
+                                    activity.setBrightness(b)
                                     show("Brightness ${(b * 100).roundToInt()}%", Alignment.TopStart)
                                 }
                                 Drag.VOLUME -> {
@@ -390,38 +404,31 @@ fun PlayerScreen(
                                     }
                                 }
                             }
-                            // One row under the seekbar: skip/play centred, mute left, lock right. Nothing but the picture lives in the centre.
-                            Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-                                GlassButton(size = 48, onClick = { controller.muted = !controller.muted }, modifier = Modifier.align(Alignment.CenterStart)) {
-                                    Icon(
-                                        if (controller.muted) AppIcons.VolumeOff else AppIcons.VolumeUp,
-                                        if (controller.muted) "Unmute" else "Mute",
-                                        tint = Color.White, modifier = Modifier.size(ctlIcon(24)),
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(if (inline) 8.dp else 24.dp),
-                                ) {
-                                    GlassButton(size = 48, onClick = { engine.seekTo((engine.positionMs - skipMs).coerceAtLeast(0)) }) {
-                                        Icon(AppIcons.Replay10, "Back ${Settings.skipSeconds.value} seconds", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
-                                    }
-                                    GlassButton(size = 64, primary = true, onClick = { if (state.playing) engine.pause() else engine.play() }) {
+                            // One row under the seekbar; the skip/play group sits where the "Play button position" setting puts it.
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val mute = @Composable {
+                                    GlassButton(size = 48, onClick = { controller.muted = !controller.muted }) {
                                         Icon(
-                                            if (state.playing) AppIcons.Pause else Icons.Filled.PlayArrow,
-                                            if (state.playing) "Pause" else "Play",
-                                            tint = Color.White, modifier = Modifier.size(ctlIcon(32)),
-                                        )
-                                    }
-                                    GlassButton(size = 48, onClick = { engine.seekTo(engine.positionMs + skipMs) }) {
-                                        Icon(
-                                            AppIcons.Replay10, "Forward ${Settings.skipSeconds.value} seconds", tint = Color.White,
-                                            modifier = Modifier.size(ctlIcon(24)).graphicsLayer(scaleX = -1f),
+                                            if (controller.muted) AppIcons.VolumeOff else AppIcons.VolumeUp,
+                                            if (controller.muted) "Unmute" else "Mute",
+                                            tint = Color.White, modifier = Modifier.size(ctlIcon(24)),
                                         )
                                     }
                                 }
-                                GlassButton(size = 48, onClick = { locked = true; controls = true }, modifier = Modifier.align(Alignment.CenterEnd)) {
-                                    Icon(AppIcons.LockOpen, "Lock controls", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
+                                val lock = @Composable {
+                                    GlassButton(size = 48, onClick = { locked = true; controls = true }) {
+                                        Icon(AppIcons.LockOpen, "Lock controls", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
+                                    }
+                                }
+                                val transport = @Composable { Transport(engine, state.playing, inline) }
+                                val rest = @Composable { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { mute(); lock() } }
+                                when (Settings.playPosition.value) {
+                                    "Left" -> { transport(); rest() }
+                                    "Right" -> { rest(); transport() }
+                                    else -> { mute(); transport(); lock() }
                                 }
                             }
                         }
@@ -432,6 +439,28 @@ fun PlayerScreen(
         // The one thing allowed in the centre: a small spinner while buffering, also with controls showing.
         if (state.buffering) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White, strokeWidth = 3.dp)
+        }
+    }
+}
+
+/** Skip back, play/pause, skip forward. */
+@Composable
+private fun Transport(engine: Engine, playing: Boolean, inline: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (inline) 8.dp else 24.dp)) {
+        GlassButton(size = 48, onClick = { engine.seekTo((engine.positionMs - skipMs).coerceAtLeast(0)) }) {
+            Icon(AppIcons.Replay10, "Back ${Settings.skipSeconds.value} seconds", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
+        }
+        GlassButton(size = 64, primary = true, onClick = { if (playing) engine.pause() else engine.play() }) {
+            Icon(
+                if (playing) AppIcons.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play",
+                tint = Color.White, modifier = Modifier.size(ctlIcon(32)),
+            )
+        }
+        GlassButton(size = 48, onClick = { engine.seekTo(engine.positionMs + skipMs) }) {
+            Icon(
+                AppIcons.Replay10, "Forward ${Settings.skipSeconds.value} seconds", tint = Color.White,
+                modifier = Modifier.size(ctlIcon(24)).graphicsLayer(scaleX = -1f),
+            )
         }
     }
 }
@@ -618,6 +647,7 @@ private fun MoreMenu(
 @Composable
 private fun EngineMenu(engine: Engine, controller: PlaybackController) {
     val choice = controller.choice
+    val state by engine.state.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
     Box {
         GlassButton(size = 48, onClick = { open = true }) {
@@ -625,7 +655,8 @@ private fun EngineMenu(engine: Engine, controller: PlaybackController) {
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(
-                (if (choice == EngineKind.AUTO) "Auto · " else "") + "${engine.kind.label} · ${engine.decoder.label}",
+                (if (choice == EngineKind.AUTO) "Auto · " else "") + "${engine.kind.label} · ${engine.decoder.label}" +
+                    if (state.dropped > 0) " · ${state.dropped} frames dropped" else "",
                 style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
             HorizontalDivider()

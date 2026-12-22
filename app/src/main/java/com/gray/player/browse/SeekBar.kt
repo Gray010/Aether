@@ -24,6 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import com.gray.player.AetherText
 import androidx.compose.ui.geometry.Offset
@@ -45,6 +51,8 @@ fun SeekBar(
     color: Color = MaterialTheme.colorScheme.primary,
     height: Dp = 28.dp,
     label: ((Float) -> String)? = null,
+    name: String = "Seek",
+    valueText: String? = null,
 ) {
     val seek by rememberUpdatedState(onSeek)
     val end by rememberUpdatedState(onSeekEnd)
@@ -54,6 +62,13 @@ fun SeekBar(
         Canvas(
             Modifier
                 .fillMaxSize()
+                // Lets TalkBack read and move it like any slider.
+                .semantics {
+                    contentDescription = name
+                    progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f)
+                    (valueText ?: label?.invoke(fraction.coerceIn(0f, 1f)))?.let { stateDescription = it }
+                    setProgress { seek(it.coerceIn(0f, 1f)); end(); true }
+                }
                 .pointerInput(Unit) {
                     detectTapGestures { seek((it.x / size.width).coerceIn(0f, 1f)); end() }
                 }

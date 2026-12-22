@@ -74,6 +74,16 @@ object AutoPicker {
         )
     }
 
+    /**
+     * Auto's next decoder when playback stutters: lightest first, null once all were [tried].
+     * Without a [hardware] decoder for the file only software can work (mpv's direct path would show no picture).
+     */
+    fun afterStutter(tried: Set<Pair<EngineKind, Decoder>>, hardware: Boolean): Pair<EngineKind, Decoder>? =
+        listOf(Decoder.HARDWARE, Decoder.HARDWARE_COMPATIBLE, Decoder.SOFTWARE)
+            .filter { hardware || it == Decoder.SOFTWARE }
+            .map { EngineKind.MPV to it }
+            .firstOrNull { it !in tried }
+
     fun hasDecoder(mime: String, width: Int, height: Int, hardware: Boolean, avoid: Set<String>): Boolean =
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
             !info.isEncoder &&
@@ -87,17 +97,28 @@ object AutoPicker {
 }
 
 /** Counts dropped frames over a sliding window; true once playback has visibly stuttered. */
-class StutterMeter(private val windowMs: Long = 10_000, private val threshold: Int = 24) {
+class StutterMeter(private val windowMs: Long = 10_000, private val threshold: Int = 15) {
     private val drops = ArrayDeque<Pair<Long, Int>>()
+    private var quietUntil = Long.MIN_VALUE
 
     @Synchronized
     fun add(count: Int, nowMs: Long): Boolean {
-        if (count <= 0) return false
+        if (count <= 0 || nowMs < quietUntil) return false
         drops.addLast(nowMs to count)
         while (drops.isNotEmpty() && nowMs - drops.first().first > windowMs) drops.removeFirst()
         return drops.sumOf { it.second } >= threshold
     }
 
+    /** Call on start, seek and speed changes: those drop frames by design, so ignore the next moments too. */
     @Synchronized
-    fun reset() = drops.clear()
+    fun reset(nowMs: Long) {
+        drops.clear()
+        quietUntil = nowMs + SETTLE_MS
+    }
+
+    companion object {
+        const val SETTLE_MS = 2_000L
+        /** A freeze (rebuffering or an audio gap) is as visible as this many dropped frames. */
+        const val FREEZE = 8
+    }
 }

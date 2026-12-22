@@ -25,6 +25,8 @@ import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -150,7 +152,7 @@ fun BrowseScreen(
     val atRoot = query.isBlank() && currentFolder == null
 
     val selectedVideos = remember(all, selected) { all.filter { it.id in selected } }
-    CollapsingHeader(header = { Column {
+    CollapsingHeader(key = listOf(folderId, scope, layout), header = { Column {
         if (selecting) {
             SelectionBar(
                 count = selected.size,
@@ -401,7 +403,7 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp))
                     .background(if (i == selected) Aether.Hover else Aether.Card)
-                    .clickable { onSelect(i) }
+                    .selectable(i == selected, role = Role.RadioButton) { onSelect(i) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
@@ -417,7 +419,7 @@ private fun ScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
         fontWeight = FontWeight.Medium,
         modifier = Modifier.clip(RoundedCornerShape(10.dp))
             .background(if (selected) Aether.Hover else Color.Transparent)
-            .clickable(onClick = onClick)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }

@@ -27,6 +27,8 @@ data class EngineState(
     val failedDecoder: String? = null,
     /** Set when frames keep dropping; Auto then moves to a lighter path. */
     val stutter: Boolean = false,
+    /** Frames dropped so far, shown in the gear menu. */
+    val dropped: Int = 0,
     /** Subtitle tracks in the file plus any loaded by hand, and the one showing (null = off). */
     val subtitles: List<SubTrack> = emptyList(),
     val subtitle: String? = null,

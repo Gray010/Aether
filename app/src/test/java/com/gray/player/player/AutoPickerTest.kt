@@ -26,4 +26,31 @@ class AutoPickerTest {
         assertEquals("mkv|video/hevc|audio/vnd.dts", Probe("video/hevc", "audio/vnd.dts", 1920, 1080, "mkv").typeKey)
         assertEquals("wmv|-|-", Probe(null, null, 0, 0, "wmv").typeKey)
     }
+
+    @Test
+    fun dropsRightAfterASeekDontCount() {
+        val meter = StutterMeter()
+        meter.reset(1_000)
+        assertFalse(meter.add(50, 2_500))
+        assertTrue(meter.add(50, 3_500))
+    }
+
+    @Test
+    fun twoFreezesInTenSecondsAreAStutter() {
+        val meter = StutterMeter()
+        assertFalse(meter.add(StutterMeter.FREEZE, 0))
+        assertTrue(meter.add(StutterMeter.FREEZE, 9_000))
+    }
+
+    @Test
+    fun stutterWalksThroughEveryDecoder() {
+        val tried = mutableSetOf(EngineKind.MEDIA3 to Decoder.HARDWARE_COMPATIBLE)
+        val steps = generateSequence { AutoPicker.afterStutter(tried, hardware = true)?.also { tried += it } }.toList()
+        assertEquals(listOf(Decoder.HARDWARE, Decoder.HARDWARE_COMPATIBLE, Decoder.SOFTWARE).map { EngineKind.MPV to it }, steps)
+    }
+
+    @Test
+    fun stutterSkipsHardwareTheFileCantUse() {
+        assertEquals(null, AutoPicker.afterStutter(setOf(EngineKind.MPV to Decoder.SOFTWARE), hardware = false))
+    }
 }

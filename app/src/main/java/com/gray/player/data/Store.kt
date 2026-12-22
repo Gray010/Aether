@@ -79,7 +79,7 @@ class Store(context: Context) {
     /** Forgets what Auto learned: engine picks per file and type, and failed decoders. Manual picks stay. */
     fun clearLearned() = prefs.edit {
         prefs.all.keys.filter {
-            it.startsWith("pick:auto:") || it.startsWith("pick:type:") || it.startsWith("fail:") || it == "bad_decoders"
+            it.startsWith("pick:auto:") || it.startsWith("pick:type:") || it.startsWith("pick:settled:") || it.startsWith("fail:") || it == "bad_decoders"
         }.forEach(::remove)
     }
 

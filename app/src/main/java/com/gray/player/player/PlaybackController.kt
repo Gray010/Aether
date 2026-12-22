@@ -51,6 +51,9 @@ class PlaybackController(
     private var loadJob: Job? = null
     private var probe: Probe? = null
     private val tried = mutableSetOf<Pair<EngineKind, Decoder>>()
+    private val failed = mutableSetOf<Pair<EngineKind, Decoder>>()
+    /** Auto has been through every decoder on this file; stop reacting to stutter. */
+    private var settled = false
     private var thermalStatus = PowerManager.THERMAL_STATUS_NONE
     private val thermalListener = PowerManager.OnThermalStatusChangedListener { onThermal(it) }
     private val power = context.getSystemService(PowerManager::class.java)
@@ -70,6 +73,8 @@ class PlaybackController(
         engine?.release()
         engine = null
         tried.clear()
+        failed.clear()
+        settled = store.enginePick("settled:${pickKey()}") == "1"
         externalSubs.clear()
         subtitleDelayMs = 0
         speed = 1f
@@ -80,19 +85,22 @@ class PlaybackController(
             val p = if (network) Probe(null, null, 0, 0, title.substringAfterLast('.', "").lowercase())
             else withContext(Dispatchers.IO) { AutoPicker.probe(context, data, title) }
             probe = p
-            val manual = parsePick(store.enginePick("file:$key")) ?: defaultPick()
+            val manual = parsePick(store.enginePick("file:${pickKey()}")) ?: defaultPick()
             choice = manual?.kind ?: EngineKind.AUTO
-            val pick = manual ?: if (network) Pick(EngineKind.MEDIA3, Decoder.HARDWARE_COMPATIBLE) else autoPick(key, p)
+            val pick = manual ?: autoPick(p, network)
+            if (manual == null) rememberPick(pick.kind to pick.decoder, forType = false)
             pick.warning?.let { notice = it }
             open(pick.kind, pick.decoder, start)
         }
     }
 
     /** Auto: what worked for this file before, else for this file type, else the codec probe. */
-    private fun autoPick(key: String, p: Probe): Pick {
+    private fun autoPick(p: Probe, network: Boolean): Pick {
         if (Settings.rememberEngine.value) {
-            (parsePick(store.enginePick("auto:$key")) ?: parsePick(store.enginePick("type:${p.typeKey}")))?.let { return it }
+            (parsePick(store.enginePick("auto:${pickKey()}")) ?: parsePick(store.enginePick("type:${p.typeKey}")).takeUnless { network })
+                ?.let { return it }
         }
+        if (network) return Pick(EngineKind.MEDIA3, Decoder.HARDWARE_COMPATIBLE)
         return AutoPicker.pick(p, store.badDecoders)
     }
 
@@ -105,23 +113,26 @@ class PlaybackController(
     }
 
     fun onEngineChosen(kind: EngineKind, positionMs: Long) {
-        val key = uri?.toString() ?: return
+        // The decoder stays as it was; only the engine changes.
+        if (kind != EngineKind.AUTO) return onDecoderChosen(kind, engine?.decoder ?: Decoder.HARDWARE_COMPATIBLE, positionMs)
+        if (uri == null) return
         choice = kind
-        if (kind == EngineKind.AUTO) {
-            store.saveEnginePick("file:$key", "")
-            tried.clear()
-            val pick = probe?.let { autoPick(key, it) } ?: Pick(EngineKind.MEDIA3, Decoder.HARDWARE_COMPATIBLE)
-            open(pick.kind, pick.decoder, positionMs)
-        } else {
-            store.saveEnginePick("file:$key", "${kind.name}:${Decoder.HARDWARE_COMPATIBLE.name}")
-            open(kind, Decoder.HARDWARE_COMPATIBLE, positionMs)
-        }
+        // Picking Auto by hand asks for a fresh decision, so drop what was saved for this video and its type.
+        listOf("file:${pickKey()}", "auto:${pickKey()}", "settled:${pickKey()}", "type:${probe?.typeKey}").forEach { store.saveEnginePick(it, "") }
+        tried.clear()
+        failed.clear()
+        settled = false
+        val pick = probe?.let { AutoPicker.pick(it, store.badDecoders) } ?: Pick(EngineKind.MEDIA3, Decoder.HARDWARE_COMPATIBLE)
+        rememberPick(pick.kind to pick.decoder, forType = false)
+        open(pick.kind, pick.decoder, positionMs)
     }
 
+    /** A pick by hand sticks to this video, and Auto starts other videos of the same type with it. */
     fun onDecoderChosen(kind: EngineKind, decoder: Decoder, positionMs: Long) {
-        val key = uri?.toString() ?: return
+        if (uri == null) return
         choice = kind
-        store.saveEnginePick("file:$key", "${kind.name}:${decoder.name}")
+        store.saveEnginePick("file:${pickKey()}", "${kind.name}:${decoder.name}")
+        rememberPick(kind to decoder, forType = uri?.scheme != "http" && uri?.scheme != "https")
         open(kind, decoder, positionMs)
     }
 
@@ -140,48 +151,58 @@ class PlaybackController(
         externalSubs.forEach(next::addSubtitle)
         if (subtitleDelayMs != 0L) next.setSubtitleDelay(subtitleDelayMs)
         watchJob = scope.launch {
-            val s = next.state.first { it.error != null || (it.stutter && Settings.switchOnStutter.value) }
-            s.failedDecoder?.let(store::addBadDecoder)
-            when {
-                choice != EngineKind.AUTO || (s.error != null && !Settings.switchOnError.value) ->
-                    if (s.error != null) notice = "Can't play this file: ${s.error}"
-                s.error != null -> {
-                    val fallback = listOf(
-                        EngineKind.MPV to Decoder.HARDWARE_COMPATIBLE,
-                        EngineKind.MPV to Decoder.SOFTWARE,
-                    ).firstOrNull { it !in tried }
-                    if (fallback == null) {
-                        notice = "Can't play this file: ${s.error}"
-                    } else {
-                        notice = "Switched to mpv (${fallback.second.label}): ${s.error}"
-                        rememberPick(fallback, forType = kind == EngineKind.MEDIA3)
-                        open(fallback.first, fallback.second, next.positionMs)
-                    }
-                }
-                else -> {
-                    // Stutter: step to the lightest path that hasn't been tried for this file.
-                    val lighter = when {
-                        kind == EngineKind.MEDIA3 -> EngineKind.MPV to Decoder.HARDWARE
-                        decoder == Decoder.SOFTWARE -> EngineKind.MPV to Decoder.HARDWARE_COMPATIBLE
-                        decoder == Decoder.HARDWARE_COMPATIBLE -> EngineKind.MPV to Decoder.HARDWARE
-                        else -> null
-                    }?.takeIf { it !in tried }
-                    if (lighter == null) {
-                        notice = "Playback is stuttering on this file"
-                    } else {
-                        notice = "Stutter detected: switched to mpv (${lighter.second.label})"
-                        rememberPick(lighter, forType = false)
-                        open(lighter.first, lighter.second, next.positionMs)
-                    }
-                }
-            }
+            val s = next.state.first { it.error != null || (it.stutter && Settings.switchOnStutter.value && !settled) }
+            if (s.error != null) onError(next, s)
+            else if (!onStutter(next)) onError(next, next.state.first { it.error != null })
         }
     }
+
+    private fun onError(from: Engine, s: EngineState) {
+        s.failedDecoder?.let(store::addBadDecoder)
+        failed += from.kind to from.decoder
+        val fallback = listOf(EngineKind.MPV to Decoder.HARDWARE_COMPATIBLE, EngineKind.MPV to Decoder.SOFTWARE)
+            .firstOrNull { it !in failed }
+        if (choice != EngineKind.AUTO || !Settings.switchOnError.value || fallback == null) {
+            notice = "Can't play this file: ${s.error}"
+            return
+        }
+        notice = "Switched to mpv (${fallback.second.label}): ${s.error}"
+        rememberPick(fallback, forType = from.kind == EngineKind.MEDIA3)
+        open(fallback.first, fallback.second, from.positionMs)
+    }
+
+    /** Steps to the next decoder; false when it stays on this one. */
+    private fun onStutter(from: Engine): Boolean {
+        if (choice != EngineKind.AUTO) {
+            notice = "Stuttering. Pick Auto in the gear menu to let Aether find a better decoder"
+            return false
+        }
+        val p = probe
+        val hardware = p?.videoMime?.let { AutoPicker.hasDecoder(it, p.width, p.height, hardware = true, store.badDecoders) } ?: true
+        val lightest = EngineKind.MPV to Decoder.HARDWARE
+        val next = AutoPicker.afterStutter(tried + failed, hardware)
+        if (next == null) {
+            // Everything stutters: stay on the lightest path, and don't cycle through them all again next time.
+            settled = true
+            if (Settings.rememberEngine.value) store.saveEnginePick("settled:${pickKey()}", "1")
+            notice = "Every decoder stutters on this file"
+            if (!hardware || lightest in failed || from.kind to from.decoder == lightest) return false
+        } else {
+            notice = "Stutter detected: switched to mpv (${next.second.label})"
+        }
+        val pick = next ?: lightest
+        rememberPick(pick, forType = false)
+        open(pick.first, pick.second, from.positionMs)
+        return true
+    }
+
+    /** Where picks for this video are saved. Links to SMB files change every run, so those go by name. */
+    private fun pickKey() = uri?.let { if (it.host == "127.0.0.1") "smb:$title" else it.toString() }.orEmpty()
 
     private fun rememberPick(pick: Pair<EngineKind, Decoder>, forType: Boolean) {
         if (!Settings.rememberEngine.value) return
         val value = "${pick.first.name}:${pick.second.name}"
-        uri?.let { store.saveEnginePick("auto:$it", value) }
+        store.saveEnginePick("auto:${pickKey()}", value)
         if (forType) probe?.let { store.saveEnginePick("type:${it.typeKey}", value) }
     }
 
