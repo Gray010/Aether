@@ -72,6 +72,19 @@ fun dragSeekMs(dxDp: Float, tookMs: Long, fullMsPerDp: Float): Float {
     return dxDp * (FINE_MS_PER_DP + (fullMsPerDp - FINE_MS_PER_DP).coerceAtLeast(0f) * speed * speed)
 }
 
+/** Above about 1440p a phone can't decode every frame up to an exact one as fast as a finger moves. */
+private const val HEAVY_PIXELS = 4_000_000
+
+/** A drag resting this long on a nearby frame gets the exact one. */
+const val SETTLE_DRAG_MS = 120L
+
+/**
+ * How far from the finger a drag may land, so 4K can use a keyframe, which shows at once. It is half of how far the
+ * picture is behind ([gapMs]): slow drags stay exact, fast ones keep moving, and the picture never steps backwards.
+ */
+fun dragSlackMs(gapMs: Long, width: Int, height: Int): Long =
+    if (width.toLong() * height > HEAVY_PIXELS) abs(gapMs) / 2 else 0
+
 /** One playback backend. Created per file; [release] it before making another. */
 interface Engine {
     val kind: EngineKind

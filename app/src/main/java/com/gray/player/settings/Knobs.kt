@@ -42,7 +42,7 @@ internal fun LazyListScope.homeKnobs() {
     item { Choice("Storage meter style", null, opts("Bar", "Text"), Settings.storageStyle, Preview.Storage) }
     item { Choice("Continue watching", null, opts("Hero", "Rail", "List", "Dock", "Off"), Settings.homeContinue, Preview.Continue) }
     item { Choice("Recently added", null, opts("Rail", "Grid", "Wall", "Feed", "Off"), Settings.homeRecent, Preview.Recent) }
-    item { Choice("Folders", null, opts("Covers", "Grid", "List", "Chips", "Off"), Settings.homeFolders, Preview.Folders) }
+    item { Choice("Folders", "Spaces sit above the recents", opts("Spaces", "Covers", "Grid", "List", "Chips", "Off"), Settings.homeFolders, Preview.Folders) }
     item { IntSlider("Rail tile width", Settings.homeRailWidth, 120..300, step = 4, preview = Preview.Recent) { "$it dp" } }
     item { IntSlider("Gap between rail tiles", Settings.railGap, 0..24, preview = Preview.Recent) { "$it dp" } }
     item { Choice("Resume card shape", null, opts("16:10", "16:9", "3:2", "4:3"), Settings.heroAspect, Preview.Continue) }

@@ -33,7 +33,8 @@ object Looks {
 
     val all = listOf(
         look(
-            "Marquee", "One big resume card, then rails", Layout.GRID,
+            "Marquee", "Resume card, quick folders, then recents", Layout.GRID,
+            "home_folders" to "Spaces",
             "title_size" to 34, "corner_radius" to 13, "show_storage_pill" to true, "home_rail_width" to 192,
             "gallery_style" to "Masonry", "search_style" to "Field", "gap_across" to 9, "folder_aspect" to "16:10",
             "show_parent" to true, "settings_presets" to "Posters",

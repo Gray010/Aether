@@ -62,6 +62,16 @@ object Settings {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         all.forEach { it.load() }
+        // Once: move the saved Home over to resume card, spaces, recents. It stays editable afterwards.
+        if (!prefs.getBoolean("spaces_home", false)) {
+            bulk {
+                homeContinue.value = "Hero"
+                homeFolders.value = "Spaces"
+                if (homeRecent.value == "Off") homeRecent.value = "Rail"
+                if (look.value != "Marquee") look.value = "Custom"
+            }
+            prefs.edit { putBoolean("spaces_home", true) }
+        }
     }
 
     fun resetAll() = bulk { all.forEach { it.reset() } }
@@ -189,7 +199,7 @@ object Settings {
     val homeHeader = Setting("home_header", "Large") // Large, Compact, Chips
     val homeContinue = Setting("home_continue", "Hero") // Hero, Rail, List, Dock, Off
     val homeRecent = Setting("home_recent", "Rail") // Rail, Grid, Wall, Feed, Off
-    val homeFolders = Setting("home_folders", "Covers") // Covers, Grid, List, Chips, Off
+    val homeFolders = Setting("home_folders", "Spaces") // Spaces (above the recents), Covers, Grid, List, Chips, Off
     val homeRailWidth = Setting("home_rail_width", 192)
     val scopeStyle = Setting("scope_style", "Chips") // Chips, Tabs
     val searchStyle = Setting("search_style", "Field") // Icon, Field, Floating

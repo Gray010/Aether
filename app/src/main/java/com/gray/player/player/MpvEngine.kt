@@ -34,7 +34,15 @@ class MpvEngine(
     private var loaded = false
     private var released = false
     private val handler = Handler(Looper.getMainLooper())
-    private val previews = SeekQueue { mpv.command(arrayOf("seek", seconds(it), "absolute+exact")) }
+    private val previews = SeekQueue(::preview)
+    /** Where the frame on screen is, while dragging. */
+    private var shownMs = startMs
+    /** Target of the keyframe seek on its way, if it is one. */
+    private var keyframeFor: Long? = null
+    /** The furthest a keyframe has been from its target in this file; mpv can't tell beforehand. */
+    private var keyframeMissMs = 1_000L
+    private var settling = false
+    private val settleDrag = Runnable { if (!released && scrubbing) { settling = true; previews.offer(position) } }
     @Volatile private var scrubbing = false
     private var resumeAfterScrub = false
 
@@ -131,11 +139,15 @@ class MpvEngine(
 
     override fun seekTo(ms: Long, exact: Boolean) {
         if (released) return
+        handler.removeCallbacks(settleDrag)
+        settling = false
+        val before = position
         position = ms
         meter.reset(SystemClock.elapsedRealtime())
         if (!exact) {
             if (!scrubbing) {
                 scrubbing = true
+                shownMs = before
                 resumeAfterScrub = _state.value.playing
                 pause()
             }
@@ -150,6 +162,24 @@ class MpvEngine(
         }
     }
 
+    /** One seek of a drag: to a keyframe when the picture is far behind the finger in 4K, else exact. */
+    private fun preview(ms: Long) {
+        val slack = if (settling) 0 else _state.value.run { dragSlackMs(ms - shownMs, videoWidth, videoHeight) }
+        keyframeFor = ms.takeIf { slack > keyframeMissMs }
+        mpv.command(arrayOf("seek", seconds(ms), if (keyframeFor != null) "absolute+keyframes" else "absolute+exact"))
+    }
+
+    private fun previewShown() {
+        shownMs = mpv.getPropertyDouble("time-pos")?.let { (it * 1000).toLong() } ?: position
+        val near = keyframeFor
+        if (near != null) {
+            keyframeMissMs = maxOf(keyframeMissMs, near - shownMs)
+            handler.removeCallbacks(settleDrag)
+            handler.postDelayed(settleDrag, SETTLE_DRAG_MS)
+        }
+        previews.done()
+    }
+
     override fun setSpeed(speed: Float) {
         normalSpeed = speed <= 1f // faster than normal drops frames by design
         meter.reset(SystemClock.elapsedRealtime())
@@ -161,6 +191,7 @@ class MpvEngine(
     override fun release() {
         if (released) return
         released = true
+        handler.removeCallbacks(settleDrag)
         mpv.removeObserver(this)
         mpv.destroy()
     }
@@ -226,7 +257,7 @@ class MpvEngine(
     override fun event(eventId: Int) {
         if (eventId != MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART) return
         _state.update { it.copy(buffering = false) }
-        handler.post { if (!released && scrubbing) previews.done() }
+        handler.post { if (!released && scrubbing) previewShown() }
     }
 
     override fun eventEndFile(reason: Int, error: Int) {

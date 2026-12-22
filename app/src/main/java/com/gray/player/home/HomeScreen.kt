@@ -55,7 +55,10 @@ import com.gray.player.Aether
 import com.gray.player.SectionLabel
 import com.gray.player.Settings
 import com.gray.player.iconSize
+import android.text.format.Formatter
+import androidx.compose.ui.platform.LocalContext
 import com.gray.player.browse.AppIcons
+import com.gray.player.browse.folderMeta
 import com.gray.player.browse.CardShape
 import com.gray.player.browse.Chip
 import com.gray.player.browse.CollapsingHeader
@@ -141,8 +144,9 @@ fun HomeScreen(
                 }
 
                 continueSection(data)
+                if (foldersMode == "Spaces") folderSection(data)
                 recentSection(data)
-                folderSection(data)
+                if (foldersMode != "Spaces") folderSection(data)
             }
             val playing = lastPlayed.firstOrNull()
             if (dock && playing != null) Dock(playing, progress.getValue(playing.key), onResume = { onOpen(playing) }, Modifier.align(Alignment.BottomCenter))
@@ -209,9 +213,15 @@ internal fun LazyListScope.recentSection(d: HomeData) = with(d) {
 internal fun LazyListScope.folderSection(d: HomeData) = with(d) {
     val side = Settings.sideMargin.value.dp
     val foldersMode = Settings.homeFolders.value
-    if (spaces.isNotEmpty() && foldersMode in listOf("Covers", "Grid", "List")) {
-        item { Section("Folders", "All ${spaces.size}", onHint = onAllFolders) }
+    if (spaces.isNotEmpty() && foldersMode in listOf("Spaces", "Covers", "Grid", "List")) {
+        item { Section(if (foldersMode == "Spaces") "Spaces" else "Folders", "All ${spaces.size}", onHint = onAllFolders) }
         when (foldersMode) {
+            "Spaces" -> items(spaces.take(6).chunked(2), key = { "spaces-${it.first().id}" }) { pair ->
+                Row(Modifier.padding(horizontal = side).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { SpaceTile(it, unwatched[it.id] ?: 0, Modifier.weight(1f)) { onFolder(it.id) } }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
             "Covers" -> item {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = side),
@@ -239,6 +249,23 @@ internal fun LazyListScope.folderSection(d: HomeData) = with(d) {
             else -> items(spaces.take(5), key = { "space-${it.id}" }) { folder ->
                 FolderRow(folder, false, unwatched[folder.id] ?: 0, onClick = { onFolder(folder.id) }, modifier = Modifier.padding(horizontal = side, vertical = 4.dp))
             }
+        }
+    }
+}
+
+/** A quick folder: coloured glyph, name and counts, small enough for six to fit above the recents. */
+@Composable
+private fun SpaceTile(folder: Folder, unwatched: Int, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.heightIn(min = 56.dp).clip(CardShape).background(Aether.Card).border(1.dp, Aether.Border, CardShape)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.Folder, null, tint = Aether.folderColor(folder.name), modifier = Modifier.size(iconSize(22)))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(folder.name, color = Aether.Text, fontSize = Settings.nameSize.value.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(folderMeta(folder, Formatter.formatShortFileSize(LocalContext.current, folder.totalSize), unwatched, hidden = false), color = Aether.Dim, fontSize = Settings.metaSize.value.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

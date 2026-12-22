@@ -73,4 +73,11 @@ class AutoPickerTest {
         assertEquals(800f, dragSeekMs(8f, 8, 100f), 0.1f)
         assertEquals(-800f, dragSeekMs(-8f, 8, 100f), 0.1f)
     }
+
+    @Test
+    fun `only 4K drags may land near the finger, and never behind the picture`() {
+        assertEquals(0, dragSlackMs(5_000, 1920, 1080))
+        assertEquals(20, dragSlackMs(40, 3840, 2160))
+        assertEquals(2_500, dragSlackMs(-5_000, 2160, 3840))
+    }
 }

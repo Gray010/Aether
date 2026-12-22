@@ -51,6 +51,10 @@ class Media3Engine(
     private val local = uri.scheme != "http" && uri.scheme != "https"
     private val handler = Handler(Looper.getMainLooper())
     private var lastDropped = 0
+    /** Media time of the frame on screen. */
+    @Volatile private var shownMs = startMs
+    private var dragMs = startMs
+    private val settleDrag = Runnable { if (!released && player.isScrubbingModeEnabled) dragTo(0) }
     // Media3 reports drops only in batches of 50, too late to notice a stutter, so read its counter every second.
     private val pollDrops = object : Runnable {
         override fun run() {
@@ -81,6 +85,7 @@ class Media3Engine(
         .build()
 
     init {
+        player.setVideoFrameMetadataListener { timeUs, _, _, _ -> shownMs = timeUs / 1000 }
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 _state.update {
@@ -158,11 +163,25 @@ class Media3Engine(
     override fun seekTo(ms: Long, exact: Boolean) {
         if (released) return
         meter.reset(SystemClock.elapsedRealtime())
-        // Dragging: every seek shows its exact frame, and scrubbing mode decodes on from the current one when it can.
+        handler.removeCallbacks(settleDrag)
+        // Dragging: seeks show their exact frame (or one near it in 4K), and scrubbing mode decodes on from the current one when it can.
+        if (!exact) {
+            player.setScrubbingModeEnabled(true)
+            dragMs = ms
+            val slack = _state.value.run { dragSlackMs(ms - shownMs, videoWidth, videoHeight) }
+            dragTo(slack)
+            if (slack > 0) handler.postDelayed(settleDrag, SETTLE_DRAG_MS)
+            return
+        }
         // A drag also ends on the frame that is showing; only skips may take the faster nearby keyframe.
-        player.setSeekParameters(if (exact && !player.isScrubbingModeEnabled) NEAR else SeekParameters.EXACT)
-        player.setScrubbingModeEnabled(!exact)
+        player.setSeekParameters(if (player.isScrubbingModeEnabled) SeekParameters.EXACT else NEAR)
+        player.setScrubbingModeEnabled(false)
         player.seekTo(ms)
+    }
+
+    private fun dragTo(slackMs: Long) {
+        player.setSeekParameters(SeekParameters(slackMs * 1000, slackMs * 1000))
+        player.seekTo(dragMs)
     }
 
     override fun setSpeed(speed: Float) {
@@ -175,6 +194,7 @@ class Media3Engine(
     override fun release() {
         released = true
         handler.removeCallbacks(pollDrops)
+        handler.removeCallbacks(settleDrag)
         player.release()
     }
 
