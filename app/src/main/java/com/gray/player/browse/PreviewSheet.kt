@@ -129,7 +129,7 @@ fun PreviewSheet(
                     // Landscape clips get a wide box, portrait ones a square: tall enough to see, short enough to fit.
                     val box = ratio.coerceIn(1f, 16f / 9f)
                     Box(
-                        Modifier.fillMaxWidth().aspectRatio(box).clip(RoundedCornerShape(16.dp)).background(Color.Black),
+                        Modifier.fillMaxWidth().aspectRatio(box).clip(RoundedCornerShape(Settings.previewRadius.value.dp)).background(Color.Black),
                         contentAlignment = Alignment.Center,
                     ) {
                         AndroidView(

@@ -53,6 +53,8 @@ fun SeekBar(
     label: ((Float) -> String)? = null,
     name: String = "Seek",
     valueText: String? = null,
+    trackAlpha: Float = 0.25f,
+    thumb: String = "Circle", // Circle, Bar, or None (shown only while dragging)
 ) {
     val seek by rememberUpdatedState(onSeek)
     val end by rememberUpdatedState(onSeekEnd)
@@ -83,9 +85,13 @@ fun SeekBar(
             val y = size.height / 2
             val x = size.width * fraction.coerceIn(0f, 1f)
             val stroke = (Settings.seekThickness.value.dp + if (dragging) 2.dp else 0.dp).toPx()
-            drawLine(Color.White.copy(alpha = 0.25f), Offset(0f, y), Offset(size.width, y), stroke, StrokeCap.Round)
+            drawLine(Color.White.copy(alpha = trackAlpha), Offset(0f, y), Offset(size.width, y), stroke, StrokeCap.Round)
             drawLine(color, Offset(0f, y), Offset(x, y), stroke, StrokeCap.Round)
-            drawCircle(color, radius = (Settings.seekThickness.value.dp + if (dragging) 5.dp else 2.dp).toPx(), center = Offset(x, y))
+            val r = (Settings.seekThickness.value.dp + if (dragging) 5.dp else 2.dp).toPx()
+            when {
+                thumb == "Bar" -> drawLine(color, Offset(x, y - r - 3.dp.toPx()), Offset(x, y + r + 3.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
+                thumb != "None" || dragging -> drawCircle(color, radius = r, center = Offset(x, y))
+            }
         }
         if (dragging && label != null) {
             Text(

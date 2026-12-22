@@ -1,0 +1,268 @@
+package com.gray.player.settings
+
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gray.player.Aether
+import com.gray.player.AetherNavBar
+import com.gray.player.Settings
+import com.gray.player.Tab
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.gray.player.browse.SectionHeader
+import com.gray.player.browse.sections
+import com.gray.player.browse.AppIcons
+import com.gray.player.browse.Chip
+import com.gray.player.browse.FolderArt
+import com.gray.player.browse.FolderRow
+import com.gray.player.browse.FolderTile
+import com.gray.player.browse.ScopeTabs
+import com.gray.player.browse.ScreenHeader
+import com.gray.player.browse.SearchField
+import com.gray.player.browse.StorageMeter
+import com.gray.player.browse.Thumbnail
+import com.gray.player.browse.VideoRow
+import com.gray.player.browse.VideoTile
+import com.gray.player.data.Folder
+import com.gray.player.data.Layout
+import com.gray.player.data.Progress
+import com.gray.player.data.Video
+import com.gray.player.home.HomeData
+import com.gray.player.home.continueSection
+import com.gray.player.home.folderSection
+import com.gray.player.home.recentSection
+
+/** What part of the app a knob changes; its row draws that part, small and live. */
+enum class Preview { Tile, TilePart, TileWatched, Grid, Folder, Nav, Header, Chips, Storage, Accent, Scope, Search, Continue, Recent, Folders, Looks, Pages, Sheet, Display, Tree, Group, Sticky }
+
+/** The Files layout, so the grid preview follows the layout the Files tab is using. */
+val LocalFilesLayout = compositionLocalOf { Layout.GRID }
+
+/** A setting row: title and value, the control, and (when there is one) a live preview to the right, or below on narrow screens. */
+@Composable
+fun PreviewRow(title: String, value: String?, control: @Composable () -> Unit, preview: (@Composable () -> Unit)? = null, inline: Boolean = false, subtitle: String? = null) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 360.dp
+        val head = @Composable {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Aether.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                if (value != null) Text(value, color = Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                if (inline) control()
+            }
+            if (subtitle != null) Text(subtitle, color = Aether.Dim, fontSize = 12.sp)
+        }
+        val main = @Composable {
+            Column {
+                head()
+                if (!inline) control()
+            }
+        }
+        if (preview == null || narrow) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+                main()
+                if (preview != null) {
+                    Spacer(Modifier.height(8.dp))
+                    preview()
+                }
+            }
+        } else {
+            Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { main() }
+                Spacer(Modifier.width(14.dp))
+                preview()
+            }
+        }
+    }
+}
+
+@Composable
+fun KnobPreview(kind: Preview) {
+    when (kind) {
+        Preview.Tile -> Mini(170, 113) { Tile(SampleNew, null) }
+        Preview.TilePart -> Mini(170, 113) { Tile(SampleOld, SamplePart) }
+        Preview.TileWatched -> Mini(170, 113) { Tile(SampleOld, SampleDone) }
+        Preview.Grid -> Mini(360, 240) { GridSample() }
+        Preview.Folder -> Mini(170, 113) { FolderTile(SampleFolder, false, 2, onClick = {}) }
+        Preview.Nav -> Mini(360, 100) { AetherNavBar(Tab.FILES, {}, WindowInsets(0, 0, 0, 0)) }
+        Preview.Header -> Mini(360, 96) { ScreenHeader("Aether", AppIcons.Logo) }
+        Preview.Chips -> Mini(240, 160) {
+            Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Folders", true, {}); Chip("All", false, {}) }
+        }
+        Preview.Storage -> Mini(300, 200) { StorageMeter(23, 8, Modifier.padding(top = 8.dp)) }
+        Preview.Accent -> Mini(170, 113) { AccentSample() }
+        Preview.Scope -> Mini(360, 240) {
+            if (Settings.scopeStyle.value == "Tabs") ScopeTabs(1) {} else Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Folders", false, {}); Chip("All videos", true, {}); Chip("Favorites", false, {})
+            }
+        }
+        Preview.Search -> Mini(360, 240) {
+            Box(Modifier.padding(12.dp)) {
+                if (Settings.searchStyle.value == "Icon") Icon(Icons.Filled.Search, null, tint = Aether.Text, modifier = Modifier.size(32.dp))
+                else SearchField("", {})
+            }
+        }
+        Preview.Continue -> Mini(360, 240) { HomeSample { continueSection(it) } }
+        Preview.Recent -> Mini(360, 240) { HomeSample { recentSection(it) } }
+        Preview.Folders -> Mini(360, 240) { HomeSample { folderSection(it) } }
+        Preview.Looks -> Mini(360, 240) { LookPicker(Settings.look.value, onPick = {}) }
+        Preview.Pages -> Mini(360, 240) { LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) { pageItems(categories.take(4)) {} } }
+        Preview.Display -> {
+            // The screen is already scaled by Display size, so draw the sample at the unscaled density and
+            // give only its content the chosen scale: the window stays put and the content visibly grows or shrinks.
+            val density = LocalDensity.current
+            val base = density.density / Settings.uiScale.value
+            CompositionLocalProvider(LocalDensity provides Density(base, density.fontScale)) {
+                Mini(360, 240) {
+                    CompositionLocalProvider(LocalDensity provides Density(base * Settings.uiScale.value, density.fontScale)) { GridSample() }
+                }
+            }
+        }
+        Preview.Tree -> Mini(240, 160) {
+            Column(Modifier.padding(8.dp)) {
+                listOf("Movies" to 0, "2024" to 1, "Trips" to 2, "Music videos" to 0).forEach { (name, level) ->
+                    Row(Modifier.padding(start = (Settings.treeIndent.value * level).dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(AppIcons.Folder, null, tint = Aether.folderColor(name), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(name, color = Aether.Text, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+        Preview.Group -> Mini(360, 240) {
+            val side = Settings.sideMargin.value.dp
+            Column(Modifier.padding(horizontal = side)) {
+                sections(Samples, Settings.groupBy.value).take(3).forEach { (title, list) ->
+                    if (title.isNotEmpty()) SectionHeader(title)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                        list.take(3).forEach { Thumbnail(it, null, Modifier.width(100.dp), ratio = 1.6f) }
+                    }
+                }
+            }
+        }
+        Preview.Sticky -> Mini(360, 240) {
+            val side = Settings.sideMargin.value.dp
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Samples.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { Thumbnail(it, null, Modifier.weight(1f), ratio = 1.6f) }
+                        }
+                    }
+                }
+                // Pinned: the title stays over the tiles that scroll past it.
+                if (Settings.stickySections.value) SectionHeader(
+                    "March 2026", Modifier.fillMaxWidth().background(Aether.Oled).padding(start = side),
+                )
+            }
+        }
+        Preview.Sheet -> Mini(170, 113) {
+            Box(Modifier.padding(16.dp).fillMaxSize().clip(RoundedCornerShape(Settings.previewRadius.value.dp)).background(Aether.Card))
+        }
+    }
+}
+
+/** A fixed 96x64 dp window onto [content] laid out at [width]x[height] dp and shrunk to fit; read-only. */
+@Composable
+private fun Mini(width: Int, height: Int, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    val scale = minOf(96f / width, 64f / height)
+    Box(
+        Modifier.size(96.dp, 64.dp).clip(shape).background(Aether.Oled).border(1.dp, Aether.BorderHi, shape).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.requiredSize(width.dp, height.dp).graphicsLayer { scaleX = scale; scaleY = scale }) { content() }
+    }
+}
+
+@Composable
+private fun Tile(video: Video, progress: Progress?) {
+    VideoTile(video, progress, null, onClick = {}, onMore = {}, modifier = Modifier.padding(5.dp), original = Settings.galleryStyle.value == "Masonry")
+}
+
+@Composable
+private fun GridSample() {
+    val layout = LocalFilesLayout.current
+    val side = Settings.sideMargin.value.dp
+    if (layout == Layout.LIST || layout == Layout.TREE) {
+        Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Samples.take(3).forEach { VideoRow(it, null, null, onClick = {}, onLongClick = {}, onMore = {}) }
+        }
+        return
+    }
+    val columns = if (layout == Layout.BIG) 1 else Settings.gridColumns.value.let { if (it == 0) 2 else it }
+    val masonry = Settings.galleryStyle.value == "Masonry"
+    Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(Settings.gapDown.value.dp)) {
+        Samples.chunked(columns).take(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Settings.gapAcross.value.dp)) {
+                row.forEach { VideoTile(it, null, null, onClick = {}, original = masonry, modifier = Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccentSample() {
+    Column(Modifier.fillMaxSize().padding(12.dp).clip(RoundedCornerShape(Settings.cornerRadius.value.dp)).background(Aether.Card).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Aether.Indigo), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.Play, null, tint = Aether.Oled, modifier = Modifier.size(24.dp))
+        }
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Aether.Hover)) {
+            Box(Modifier.fillMaxSize().fillMaxWidth(0.6f).background(Aether.Indigo))
+        }
+    }
+}
+
+@Composable
+private fun HomeSample(sections: androidx.compose.foundation.lazy.LazyListScope.(HomeData) -> Unit) {
+    val data = HomeData(Samples, listOf(SampleFolder, SampleFolder2), listOf(SampleOld, SampleNew), mapOf(SampleOld.key to SamplePart, SampleNew.key to SamplePart), {}, {}, {}, {}, {})
+    LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) { sections(data) }
+}
+
+private val now get() = System.currentTimeMillis()
+
+private fun sample(id: Long, name: String, width: Int, height: Int, ageDays: Int, folder: String = "Movies") = Video(
+    id, Uri.parse("content://aether/sample/$id"), name, folder, folder, "Internal/$folder", 9_960_000L, 18_400_000_000L,
+    width, height, now - ageDays * 86_400_000L,
+)
+
+private val SampleNew get() = sample(1, "Dune Part Two", 3840, 1608, 0)
+private val SampleOld get() = sample(2, "Interstellar", 1920, 1080, 30)
+private val Samples get() = listOf(SampleNew, sample(3, "Screen recording", 1080, 1920, 0, "Camera"), SampleOld, sample(4, "Perfect Days", 1440, 1080, 20, "Camera"))
+private val SampleFolder get() = Folder("movies", "Movies", "Movies", Samples)
+private val SampleFolder2 get() = Folder("anime", "Frieren", "Anime/Frieren", Samples.take(2))
+private val SamplePart = Progress(4_300_000, 9_960_000)
+private val SampleDone = Progress(9_900_000, 9_960_000)

@@ -1,6 +1,10 @@
 package com.gray.player
 
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
@@ -54,8 +58,6 @@ object Aether {
     val Border: Color get() = if (Settings.showBorders.value) Color.White.copy(alpha = 0.09f) else Color.Transparent
     val BorderHi = Color.White.copy(alpha = 0.16f)
     val Danger = Color(0xFFF87171)
-    /** Tint under the player's frosted controls. */
-    val Glass = Color(0xFF0E1014)
 
     /** Folder colours stay fixed (not tied to the accent), picked by name so a folder keeps its colour. */
     private val folderColors = listOf(Color(0xFFFBBF24), Color(0xFF34D399), Color(0xFF818CF8), Color(0xFF22D3EE))
@@ -93,14 +95,29 @@ fun AppTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** Small uppercase section heading, e.g. "RECENTLY ADDED". */
+@OptIn(ExperimentalTextApi::class)
+private fun bold(res: Int) = FontFamily(Font(res, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+
+private val slab by lazy { bold(R.font.roboto_slab) }
+val Condensed by lazy { bold(R.font.roboto_condensed) }
+
+/** The font of screen titles and section headings, set by "Title font"; always used at weight 700. */
+val titleFont: FontFamily
+    get() = when (Settings.titleFont.value) {
+        "Slab" -> slab
+        "Condensed" -> Condensed
+        else -> FontFamily.Default
+    }
+
+/** Section heading, e.g. "Recently added". */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        color = Aether.Sub,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
+        color = Aether.Text,
+        fontSize = Settings.sectionSize.value.sp,
+        fontFamily = titleFont,
+        fontWeight = FontWeight.Bold,
         modifier = modifier.semantics { heading() },
     )
 }

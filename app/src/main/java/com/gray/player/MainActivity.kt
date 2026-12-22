@@ -27,7 +27,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.style.TextOverflow
 import com.gray.player.browse.formatDuration
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -47,10 +51,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.BrowseScreen
+import com.gray.player.browse.FilesRequest
 import com.gray.player.data.Video
 import com.gray.player.home.HomeScreen
 import com.gray.player.home.NowPlayingScreen
-import com.gray.player.home.WebScreen
 import com.gray.player.settings.SettingsScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings as SettingsIcon
@@ -112,13 +116,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { HOME("Home"), FILES("Files"), PLAYER("Player"), WEB("Web"), SETTINGS("Settings") }
-
 @Composable
 private fun AetherApp(app: App, controller: PlaybackController) {
     var tab by rememberSaveable { mutableStateOf(runCatching { Tab.valueOf(Settings.startTab.value) }.getOrDefault(Tab.HOME)) }
     var folderId by rememberSaveable { mutableStateOf<String?>(null) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var filesRequest by remember { mutableStateOf<FilesRequest?>(null) }
+    val showAllVideos = { search: Boolean -> folderId = null; filesRequest = FilesRequest(search); tab = Tab.FILES }
     val openFolder = { id: String -> folderId = id; tab = Tab.FILES }
     var askResume by remember { mutableStateOf<Pair<Video, Long>?>(null) }
     // Outside the Player tab a tap goes straight to full screen; inside it, the video plays in place.
@@ -176,43 +180,16 @@ private fun AetherApp(app: App, controller: PlaybackController) {
     Scaffold(
         containerColor = Aether.Oled,
         bottomBar = {
-            NavigationBar(containerColor = Aether.Oled, tonalElevation = 0.dp) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { if (tab == t && t == Tab.FILES) folderId = null else tab = t },
-                        icon = {
-                            Icon(
-                                when (t) {
-                                    Tab.HOME -> AppIcons.Home
-                                    Tab.FILES -> AppIcons.Folder
-                                    Tab.PLAYER -> AppIcons.Play
-                                    Tab.WEB -> AppIcons.Web
-                                    Tab.SETTINGS -> Icons.Filled.SettingsIcon
-                                },
-                                null,
-                                modifier = Modifier.size(iconSize(24)),
-                            )
-                        },
-                        label = { Text(t.label, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Aether.Text,
-                            selectedTextColor = Aether.Text,
-                            indicatorColor = Aether.Pill,
-                            unselectedIconColor = Aether.Sub,
-                            unselectedTextColor = Aether.Sub,
-                        ),
-                    )
-                }
-            }
+            AetherNavBar(tab, onSelect = { if (tab == it && it == Tab.FILES) folderId = null else tab = it })
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onFolder = openFolder, onAllFolders = { folderId = null; tab = Tab.FILES })
+                Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onStartOver = { play(it, true) }, onFolder = openFolder, onAllFolders = { folderId = null; tab = Tab.FILES }, onSeeAll = { showAllVideos(false) }, onSearch = { showAllVideos(true) })
                 Tab.FILES -> BrowseScreen(
                     app.repository, app.store, folderId, onFolder = { folderId = it }, onOpen = onOpen,
                     servers = app.servers, onPlayLink = { uri, name -> controller.load(uri, name); fullscreen = true },
+                    request = filesRequest, onRequestHandled = { filesRequest = null },
                 )
                 Tab.PLAYER -> NowPlayingScreen(
                     app.repository, app.store, controller, onOpen, onFullscreen = { fullscreen = true },
@@ -220,7 +197,6 @@ private fun AetherApp(app: App, controller: PlaybackController) {
                         controller.load(Uri.parse(link), link.substringBefore('?').trimEnd('/').substringAfterLast('/').ifBlank { link })
                     },
                 )
-                Tab.WEB -> WebScreen(app.repository, app.store, onFolder = openFolder, onOpen = onOpen)
                 Tab.SETTINGS -> SettingsScreen(app.store)
             }
         }

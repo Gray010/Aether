@@ -144,7 +144,7 @@ fun TreeList(
 @Composable
 private fun Guides(depth: Int) {
     repeat(depth) {
-        Box(Modifier.width(22.dp).fillMaxHeight()) {
+        Box(Modifier.width(Settings.treeIndent.value.dp).fillMaxHeight()) {
             Box(Modifier.align(Alignment.Center).width(1.dp).fillMaxHeight().background(Aether.Border))
         }
     }
