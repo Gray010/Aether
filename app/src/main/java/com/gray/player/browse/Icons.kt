@@ -3,6 +3,8 @@ package com.gray.player.browse
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
@@ -53,6 +55,35 @@ object AppIcons {
     val MoreVert = icon("MoreVert", "M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z")
     val Fullscreen = icon("Fullscreen", "M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z")
     val FullscreenExit = icon("FullscreenExit", "M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z")
+
+    // Outline icons of the tab bar, the layout strip and the long-press sheet.
+    val HomeLine = line("HomeLine", "M4 11l8-6.5 8 6.5v8a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z")
+    val FilesLine = line("FilesLine", "M3.5 7.5a2 2 0 0 1 2-2h3.7l2 2.5h7.3a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z")
+    val PlayLine = line("PlayLine", "M8 5.5v13L18.5 12z")
+    val SettingsLine = line("SettingsLine", "M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20M15 5.7a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6zM9 13.7a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6z")
+    val GridLine = line("GridLine", "M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z")
+    val ListLine = line("ListLine", "M4 6.5h16M4 12h16M4 17.5h16")
+    val BigLine = line("BigLine", "M4 5h16v10H4zM4 19h9")
+    val TreeLine = line("TreeLine", "M6 4v11.5a2 2 0 0 0 2 2h5M6 8.5h7M16.5 8.5H20M16.5 17.5H20M13 8.5h1M13 17.5h1")
+    val InfoLine = line("InfoLine", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5M12 8v.1")
+    val AgainLine = line("AgainLine", "M5 5v5h5M5.5 10a7.5 7.5 0 1 1-1 4.5")
+    val HeartLine = line("HeartLine", "M12 20C6 15.5 3.5 12.5 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 3.5-2.5 6.5-8.5 11z")
+    val CheckLine = line("CheckLine", "M4 12.5l5 5L20 6.5")
+    val ShareLine = line("ShareLine", "M12 15V4M8 7.5L12 3.5l4 4M5 12.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6.5")
+    val FrameLine = line("FrameLine", "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z")
+    val PenLine = line("PenLine", "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z")
+    val MoveLine = line("MoveLine", "M3.5 7.5a2 2 0 0 1 2-2h3.7l2 2.5h7.3a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13.5h6M13 11l2.5 2.5L13 16")
+    val SelectLine = line("SelectLine", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8.5 12.2l2.5 2.5 4.5-5")
+    val TrashLine = line("TrashLine", "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5")
+    val DownLine = line("DownLine", "M6 9.5l6 6 6-6")
+
+    private fun line(name: String, path: String) =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+            .addPath(
+                addPathNodes(path), stroke = SolidColor(Color.Black), strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+            .build()
 
     // Even-odd so paths with an inner cut-out (the logo ring) stay hollow.
     private fun icon(name: String, path: String) =

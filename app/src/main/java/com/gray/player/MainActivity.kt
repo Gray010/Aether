@@ -187,7 +187,7 @@ private fun AetherApp(app: App, controller: PlaybackController) {
             when (tab) {
                 Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onStartOver = { play(it, true) }, onFolder = openFolder, onAllFolders = { folderId = null; tab = Tab.FILES }, onSeeAll = { showAllVideos(false) }, onSearch = { showAllVideos(true) })
                 Tab.FILES -> BrowseScreen(
-                    app.repository, app.store, folderId, onFolder = { folderId = it }, onOpen = onOpen,
+                    app.repository, app.store, folderId, onFolder = { folderId = it }, onOpen = onOpen, onStartOver = { play(it, true) },
                     servers = app.servers, onPlayLink = { uri, name -> controller.load(uri, name); fullscreen = true },
                     request = filesRequest, onRequestHandled = { filesRequest = null },
                 )

@@ -3,6 +3,7 @@ package com.gray.player.browse
 import com.gray.player.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import android.net.Uri
 import com.gray.player.network.NetworkBrowser
@@ -117,6 +118,7 @@ fun BrowseScreen(
     folderId: String?,
     onFolder: (String?) -> Unit,
     onOpen: (Video) -> Unit,
+    onStartOver: (Video) -> Unit,
     servers: SmbServers,
     onPlayLink: (Uri, String) -> Unit,
     request: FilesRequest? = null,
@@ -145,6 +147,7 @@ fun BrowseScreen(
     val floating = searchStyle == "Floating"
     val showHidden = Settings.showHidden.value
     var sheet by remember { mutableStateOf<Video?>(null) }
+    var moving by remember { mutableStateOf<Video?>(null) }
     var renaming by remember { mutableStateOf<Video?>(null) }
     var confirmDelete by remember { mutableStateOf<List<Video>?>(null) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
@@ -318,12 +321,19 @@ fun BrowseScreen(
         PreviewSheet(
             video = video,
             favorite = video.key in favorites,
-            resumeMs = store.resumePosition(video.key),
-            onToggleFavorite = { store.toggleFavorite(video.key) },
-            onPlay = { sheet = null; onOpen(video) },
-            onRename = { sheet = null; renaming = video },
-            onDelete = { sheet = null; confirmDelete = listOf(video) },
-            onSelect = { sheet = null; selected = selected + video.id },
+            watched = progress[video.key]?.watched == true,
+            resumeMs = progress[video.key]?.takeUnless { it.watched }?.positionMs ?: 0L,
+            actions = SheetActions(
+                onPlay = { sheet = null; onOpen(video) },
+                onStartOver = { sheet = null; onStartOver(video) },
+                onToggleFavorite = { store.toggleFavorite(video.key) },
+                onToggleWatched = { store.setWatched(video.key, progress[video.key]?.watched != true, video.durationMs) },
+                onShare = { actions.share(listOf(video)) },
+                onRename = { sheet = null; renaming = video },
+                onMove = { sheet = null; moving = video },
+                onSelect = { sheet = null; selected = selected + video.id },
+                onDelete = { sheet = null; confirmDelete = listOf(video) },
+            ),
             onDismiss = { sheet = null },
         )
     }
@@ -331,6 +341,15 @@ fun BrowseScreen(
         RenameDialog(video, onDismiss = { renaming = null }) { name ->
             renaming = null
             actions.rename(video, name)
+        }
+    }
+    moving?.let { video ->
+        MoveDialog(
+            remember(allFolders, video) { moveTargets(allFolders.filter { !it.id.startsWith("file:") }.map { it.path }, video.folderPath) },
+            onDismiss = { moving = null },
+        ) { path ->
+            moving = null
+            actions.move(video, path)
         }
     }
     confirmDelete?.let { list ->
@@ -377,6 +396,38 @@ private fun RenameDialog(video: Video, onDismiss: () -> Unit, onRename: (String)
         title = { Text("Rename") },
         text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
         confirmButton = { TextButton(onClick = { onRename(name) }, enabled = name.isNotBlank()) { Text("Rename") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        containerColor = Aether.Card,
+    )
+}
+
+/** Picks a folder by tapping it, or names a new one inside Movies. */
+@Composable
+private fun MoveDialog(folders: List<String>, onDismiss: () -> Unit, onMove: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    // Slashes would make nested folders, and names of only dots mean "up one level".
+    val clean = name.replace('/', ' ').trim().trim('.')
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Move to folder") },
+        text = {
+            Column {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    folders.forEach { path ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onMove("$path/") },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(AppIcons.Folder, null, tint = Aether.folderColor(path.substringAfterLast('/')), modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(path, color = Aether.Text, fontSize = 14.sp)
+                        }
+                    }
+                }
+                OutlinedTextField(name, { name = it }, label = { Text("Or a new folder in Movies") }, singleLine = true, modifier = Modifier.padding(top = 8.dp))
+            }
+        },
+        confirmButton = { TextButton(onClick = { onMove("Movies/$clean/") }, enabled = clean.isNotBlank()) { Text("Move") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         containerColor = Aether.Card,
     )

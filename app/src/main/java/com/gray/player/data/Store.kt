@@ -114,6 +114,13 @@ class Store(context: Context) {
         prefs.edit { putString("recent", _recent.value.joinToString("\n")) }
     }
 
+    /** Marks a video watched, or as new again; unlike playing it, this doesn't put it among the recent ones. */
+    fun setWatched(key: String, watched: Boolean, durationMs: Long) {
+        val end = durationMs.coerceAtLeast(1) // files outside MediaStore have no known length
+        _progress.update { if (watched) it + (key to Progress(end, end)) else it - key }
+        positions.edit { if (watched) putString(key, "$end/$end") else remove(key) }
+    }
+
     /** Where to resume, or 0 when the video is new or was watched to the end. */
     fun resumePosition(key: String): Long =
         _progress.value[key]?.takeUnless { it.watched }?.positionMs ?: 0L

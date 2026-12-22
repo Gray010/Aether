@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import com.gray.player.SectionLabel
 import com.gray.player.browse.AppIcons
+import com.gray.player.browse.DetailsSheet
 import com.gray.player.browse.ScreenHeader
 import com.gray.player.browse.Thumbnail
 import com.gray.player.browse.formatDuration
@@ -140,8 +142,16 @@ fun NowPlayingScreen(
             }
             var shownCount by remember(current) { mutableIntStateOf(PAGE) }
             val upNext = folderVideos.take(shownCount)
+            var details by remember { mutableStateOf(false) }
+            if (details) DetailsSheet(current) { details = false }
             Column(Modifier.padding(horizontal = Inset, vertical = 16.dp)) {
-                Text(current.name, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row {
+                    Text(current.name, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    // 48 dp to touch, with the icon itself on the right edge.
+                    Box(Modifier.size(48.dp).clickable(role = Role.Button) { details = true }, Alignment.TopEnd) {
+                        Icon(AppIcons.InfoLine, "Video details", tint = Aether.Sub, modifier = Modifier.size(iconSize(20)))
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     listOfNotNull(

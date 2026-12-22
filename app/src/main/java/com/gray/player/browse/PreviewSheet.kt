@@ -1,8 +1,10 @@
 package com.gray.player.browse
 
-import android.content.Intent
 import android.view.TextureView
+import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,22 +19,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,16 +35,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -63,21 +67,26 @@ import com.gray.player.Aether
 import com.gray.player.Settings
 import com.gray.player.data.Video
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
-/** Long-press preview: a silent looping clip plus a scrub bar, so you can check a video before opening it. */
+/** What the long-press sheet can do with its video. */
+class SheetActions(
+    val onPlay: () -> Unit,
+    val onStartOver: () -> Unit,
+    val onToggleFavorite: () -> Unit,
+    val onToggleWatched: () -> Unit,
+    val onShare: () -> Unit,
+    val onRename: () -> Unit,
+    val onMove: () -> Unit,
+    val onSelect: () -> Unit,
+    val onDelete: () -> Unit,
+)
+
+/** Long-press preview: a silent looping clip you can scrub, its name and a play button. Swiping up shows everything else. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PreviewSheet(
-    video: Video,
-    favorite: Boolean,
-    resumeMs: Long,
-    onToggleFavorite: () -> Unit,
-    onPlay: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
-    onSelect: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+fun PreviewSheet(video: Video, favorite: Boolean, watched: Boolean, resumeMs: Long, actions: SheetActions, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val player = remember(video.uri) {
         ExoPlayer.Builder(context).build().apply {
@@ -118,88 +127,187 @@ fun PreviewSheet(
         }
     }
 
-    // Opens at full height, so every action is on screen without scrolling the sheet first.
     ModalBottomSheet(
-        onDismissRequest = onDismiss, containerColor = Aether.Card,
+        onDismissRequest = onDismiss, containerColor = Aether.Card, dragHandle = null,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp).navigationBarsPadding()) {
-            Row {
-                Column(Modifier.weight(1f)) {
-                    // Landscape clips get a wide box, portrait ones a square: tall enough to see, short enough to fit.
-                    val box = ratio.coerceIn(1f, 16f / 9f)
-                    Box(
-                        Modifier.fillMaxWidth().aspectRatio(box).clip(RoundedCornerShape(Settings.previewRadius.value.dp)).background(Color.Black),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AndroidView(
-                            factory = { TextureView(it).also(player::setVideoTextureView) },
-                            modifier = Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < box),
-                        )
-                    }
+        SheetBody(
+            video, favorite, watched, resumeMs, Aether.Indigo, actions, positionMs = { player.currentPosition },
+            picture = {
+                // Landscape clips get a wide box, portrait ones a square: tall enough to see, short enough to keep the buttons on screen.
+                val box = ratio.coerceIn(1f, 16f / 9f)
+                val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+                Box(
+                    Modifier.widthIn(max = screen * 0.55f * box).fillMaxWidth().aspectRatio(box)
+                        .clip(RoundedCornerShape(Settings.previewRadius.value.dp)).background(Color.Black),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AndroidView(
+                        factory = { TextureView(it).also(player::setVideoTextureView) },
+                        modifier = Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < box),
+                    )
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
                     SeekBar(
                         fraction = fraction,
                         onSeek = {
                             dragging = true
                             fraction = it
                             player.setScrubbingModeEnabled(true)
-                            player.seekTo((it * video.durationMs).toLong())
+                            // The length comes from the file when MediaStore doesn't know it.
+                            player.seekTo((it * player.duration.coerceAtLeast(video.durationMs)).toLong())
                         },
                         onSeekEnd = { dragging = false; player.setScrubbingModeEnabled(false) },
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Row {
-                        Text(formatDuration((fraction * video.durationMs).toLong()), style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.weight(1f))
-                        Text(formatDuration(video.durationMs), style = MaterialTheme.typography.labelMedium)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(video.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOfNotNull(
-                            video.quality,
-                            if (video.width > 0) "${video.width}×${video.height}" else null,
-                            video.folderPath.trimEnd('/').ifEmpty { null },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = Aether.Indigo, height = 48.dp,
+                        label = { formatDuration((it * player.duration.coerceAtLeast(video.durationMs)).toLong()) },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp),
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.width(68.dp)) {
-                    SheetAction(if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (favorite) "Unfavorite" else "Favorite", onClick = onToggleFavorite)
-                    SheetAction(Icons.Filled.Share, "Share") {
-                        val send = Intent(Intent.ACTION_SEND).setType("video/*")
-                            .putExtra(Intent.EXTRA_STREAM, video.uri)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        context.startActivity(Intent.createChooser(send, null))
+            },
+        )
+    }
+}
+
+/** Everything in the sheet around the [picture]; separate from the player so it can be drawn without one. */
+@Composable
+internal fun SheetBody(
+    video: Video,
+    favorite: Boolean,
+    watched: Boolean,
+    resumeMs: Long,
+    accent: Color,
+    actions: SheetActions,
+    positionMs: () -> Long,
+    state: StickyState = remember(video.uri) { StickyState() },
+    picture: @Composable () -> Unit,
+) {
+    var details by remember(video.uri) { mutableStateOf(false) }
+    // Details stay in place until the sheet has closed over them.
+    LaunchedEffect(state.rest) {
+        if (state.rest == Rest.Closed) {
+            snapshotFlow { state.shown }.first { it <= 0f }
+            details = false
+        }
+    }
+    StickySheet(
+        state,
+        head = {
+            Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val open = state.rest != Rest.Closed
+                Box(
+                    Modifier.fillMaxWidth().height(32.dp).clickable(
+                        onClickLabel = if (open) "Show less" else "Show all actions", role = Role.Button,
+                        interactionSource = null, indication = null,
+                    ) { state.rest = if (open) Rest.Closed else Rest.Open },
+                    Alignment.Center,
+                ) { Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Aether.BorderHi)) }
+                picture()
+                Text(
+                    video.name, color = Aether.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp),
+                )
+                // Equal ends keep Play exactly in the middle.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val expanded = details && open
+                    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+                    Row(
+                        Modifier.width(76.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) {
+                                if (expanded) state.rest = Rest.Closed else { details = true; state.rest = Rest.Details }
+                            }
+                            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Details", color = Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Icon(AppIcons.DownLine, null, tint = Aether.Sub, modifier = Modifier.padding(start = 2.dp).size(18.dp).rotate(turn))
                     }
-                    SheetAction(Icons.Filled.CheckCircle, "Select", onClick = onSelect)
-                    SheetAction(Icons.Filled.Edit, "Rename", onClick = onRename)
-                    SheetAction(Icons.Filled.Delete, "Delete", color = Aether.Danger, onClick = onDelete)
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(accent)
+                            .clickable(role = Role.Button, onClick = actions.onPlay).padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(AppIcons.Play, null, tint = Aether.Oled, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (resumeMs > 0) "Resume ${formatDuration(resumeMs)}" else "Play",
+                            color = Aether.Oled, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        )
+                    }
+                    Box(Modifier.width(76.dp), Alignment.CenterEnd) {
+                        // The icon itself, not its 48 dp tap area, ends on the 16 dp edge.
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = actions.onDelete), Alignment.CenterEnd) {
+                            Icon(AppIcons.TrashLine, "Delete", tint = Aether.Danger, modifier = Modifier.size(22.dp))
+                        }
+                    }
                 }
+                Spacer(Modifier.navigationBarsPadding().height(16.dp))
             }
-            Button(
-                onClick = onPlay,
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp, end = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Aether.Indigo, contentColor = Aether.Oled),
-            ) {
-                Icon(Icons.Filled.PlayArrow, null)
-                Spacer(Modifier.width(6.dp))
-                Text(if (resumeMs > 0) "Resume ${formatDuration(resumeMs)}" else "Play")
+        },
+        below = {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Box(Modifier.onSizeChanged { state.details = it.height }) {
+                    if (details) DetailsBlock(video, Modifier.padding(bottom = 16.dp))
+                }
+                ActionList(video, favorite, watched, accent, actions, positionMs)
+                Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
+        },
+    )
+}
+
+@Composable
+private fun ActionList(video: Video, favorite: Boolean, watched: Boolean, accent: Color, actions: SheetActions, positionMs: () -> Long) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickButton(AppIcons.AgainLine, "Start over", null, accent, Modifier.weight(1f), actions.onStartOver)
+        QuickButton(AppIcons.HeartLine, "Favorite", favorite, accent, Modifier.weight(1f), actions.onToggleFavorite)
+        QuickButton(AppIcons.CheckLine, "Watched", watched, accent, Modifier.weight(1f), actions.onToggleWatched)
+    }
+    Spacer(Modifier.height(4.dp))
+    ActionRow(AppIcons.ShareLine, "Share", actions.onShare)
+    ActionRow(AppIcons.FrameLine, "Save this frame as a photo") {
+        val at = positionMs()
+        scope.launch {
+            val saved = saveFrame(context, video, at)
+            Toast.makeText(context, if (saved) "Saved to Pictures/Aether" else "Couldn't read this frame", Toast.LENGTH_SHORT).show()
+        }
+    }
+    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Aether.BorderHi)
+    ActionRow(AppIcons.PenLine, "Rename", actions.onRename)
+    ActionRow(AppIcons.MoveLine, "Move to folder", actions.onMove)
+    ActionRow(AppIcons.SelectLine, "Select", actions.onSelect)
+}
+
+/** A slim outlined button, 32 dp to look at and 48 dp to touch; [on] is null for a plain action, else it is a switch. */
+@Composable
+private fun QuickButton(icon: ImageVector, label: String, on: Boolean?, accent: Color, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    val tint = if (on == true) accent else Aether.Text
+    Box(
+        modifier.heightIn(min = 48.dp)
+            .then(if (on == null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.toggleable(on, role = Role.Switch) { onClick() }),
+        Alignment.Center,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 32.dp).clip(shape).background(if (on == true) accent.copy(alpha = 0.17f) else Color.Transparent)
+                .border(1.dp, if (on == true) accent.copy(alpha = 0.5f) else Aether.BorderHi, shape).padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
 
-/** One action in the column beside the preview: icon over its name. */
 @Composable
-private fun SheetAction(icon: ImageVector, label: String, color: Color = Aether.Text, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+private fun ActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
-        Text(label, color = color, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+        Icon(icon, null, tint = Aether.Sub, modifier = Modifier.size(21.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(label, color = Aether.Text, fontSize = 15.sp)
     }
 }
