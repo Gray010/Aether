@@ -66,6 +66,8 @@ import com.gray.player.browse.CollapsingHeader
 import com.gray.player.browse.FolderRow
 import com.gray.player.browse.FolderTile
 import com.gray.player.browse.ScreenHeader
+import com.gray.player.browse.fadesWhenPulled
+import com.gray.player.browse.unpulled
 import com.gray.player.browse.StorageMeter
 import com.gray.player.browse.Thumb
 import com.gray.player.browse.Thumbnail
@@ -114,13 +116,13 @@ fun HomeScreen(
     val chipsHeader = Settings.homeHeader.value == "Chips"
     val dock = continueMode == "Dock" && lastPlayed.isNotEmpty()
 
-    CollapsingHeader(header = {
+    CollapsingHeader("Aether", header = {
         if (chipsHeader) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = side, vertical = Settings.headerTop.value.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Aether", color = Aether.Text, fontSize = 20.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold)
+                Text("Aether", Modifier.fadesWhenPulled(), color = Aether.Text, fontSize = 20.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold)
                 Chip("Latest", true, onClick = {})
                 spaces.forEach { Chip(it.name, false, onClick = { onFolder(it.id) }) }
                 SearchButton(onSearch)
@@ -151,7 +153,7 @@ fun HomeScreen(
                 if (foldersMode != "Spaces") folderSection(data)
             }
             val playing = lastPlayed.firstOrNull()
-            if (dock && playing != null) Dock(playing, progress.getValue(playing.key), onResume = { onOpen(playing) }, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBarSpace.current))
+            if (dock && playing != null) Dock(playing, progress.getValue(playing.key), onResume = { onOpen(playing) }, Modifier.align(Alignment.BottomCenter).unpulled().padding(bottom = LocalBarSpace.current))
         }
     }
 }

@@ -192,7 +192,7 @@ fun BrowseScreen(
     val atRoot = query.isBlank() && currentFolder == null
 
     val selectedVideos = remember(all, selected) { all.filter { it.id in selected } }
-    CollapsingHeader(key = listOf(folderId, scope, layout), header = { Column {
+    CollapsingHeader(if (selecting) "${selected.size} selected" else currentFolder?.name ?: "Files", key = listOf(folderId, scope, layout), header = { Column {
         if (selecting) {
             SelectionBar(
                 count = selected.size,
@@ -313,7 +313,7 @@ fun BrowseScreen(
             sort = sort, descending = descending, onSort = store::setSort, showHidden = showHidden,
             onToggleHidden = { Settings.showHidden.value = !showHidden }, layout = layout,
             onLayout = { Settings.look.value = "Custom"; store.setLayout(it) },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBarSpace.current),
+            modifier = Modifier.align(Alignment.BottomCenter).unpulled().padding(bottom = LocalBarSpace.current),
         )
         }
     }

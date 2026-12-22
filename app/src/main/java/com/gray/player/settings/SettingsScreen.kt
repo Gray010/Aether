@@ -129,6 +129,7 @@ fun SettingsScreen(store: Store, videos: List<Video>) {
             if (wide) pane(Modifier.weight(0.7f).fillMaxHeight().padding(start = 16.dp, top = 12.dp, bottom = 12.dp + LocalBarSpace.current))
             Box(Modifier.weight(1f)) {
                 CollapsingHeader(
+                    open?.title ?: "Settings",
                     key = section to page,
                     header = {
                         ScreenHeader(open?.title ?: "Settings", Icons.Filled.SettingsIcon, onBack = if (open != null) ({ page = null }) else null)

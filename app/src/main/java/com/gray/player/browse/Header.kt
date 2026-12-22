@@ -2,6 +2,21 @@ package com.gray.player.browse
 
 import android.os.Environment
 import android.os.StatFs
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -83,7 +98,8 @@ fun ScreenHeader(
         Text(
             title, color = Aether.Text, fontSize = (Settings.titleSize.value * if (compact) 0.82f else 1f).sp,
             fontFamily = titleFont, fontWeight = FontWeight.Bold, letterSpacing = Settings.titleTracking.value.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() },
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).fadesWhenPulled().semantics { heading() },
         )
         actions()
     }
@@ -140,34 +156,121 @@ fun StorageMeter(videos: Int, folders: Int, modifier: Modifier = Modifier) {
     }
 }
 
+/** The title area right now: how far it pushes the list down ([px]) and how open it is ([open], 0 to 1). */
+internal class Pull(val px: () -> Float, val open: () -> Float)
+
+internal val LocalPull = compositionLocalOf { Pull({ 0f }, { 0f }) }
+
+/** For something floating over the list: stays where it is while the list is pulled down. */
+@Composable
+internal fun Modifier.unpulled(): Modifier {
+    val pull = LocalPull.current
+    return offset { IntOffset(0, -pull.px().roundToInt()) }
+}
+
+/** The small title, which gives way to the large one. */
+@Composable
+internal fun Modifier.fadesWhenPulled(): Modifier {
+    val pull = LocalPull.current
+    return graphicsLayer { alpha = (1f - pull.open() * 2f).coerceIn(0f, 1f) }
+}
+
+/** Where a let-go title area goes: with the swipe when it is fast enough, else to the nearer end. */
+internal fun settlePull(at: Float, max: Float, velocity: Float, minVelocity: Float): Float = when {
+    velocity > minVelocity -> max
+    velocity < -minVelocity -> 0f
+    else -> if (at * 2 > max) max else 0f
+}
+
 /**
  * A top bar that slides away as the list scrolls down and comes back as soon as you scroll up.
  * It moves only as far as the list really scrolls, so a list that fits the screen keeps its bar.
+ * Pulling down at the top of the list opens a large area with [title] in its centre, One UI style: the list comes within reach
+ * of the thumb and stays there until you scroll up.
  * [pinned] sits under the header and stays when the header slides away.
  * A new [key] (another folder or page) brings the bar back. [content] gets the bar's height to use as top padding, and where the bar's bottom edge is right now (px).
  */
 @Composable
-fun CollapsingHeader(key: Any? = null, header: @Composable () -> Unit, pinned: (@Composable () -> Unit)? = null, content: @Composable (top: Dp, barBottom: () -> Int) -> Unit) {
+fun CollapsingHeader(
+    title: String,
+    key: Any? = null,
+    header: @Composable () -> Unit,
+    pinned: (@Composable () -> Unit)? = null,
+    content: @Composable (top: Dp, barBottom: () -> Int) -> Unit,
+) {
     var height by remember { mutableIntStateOf(0) }
     var pinnedHeight by remember { mutableIntStateOf(0) }
+    var screen by remember { mutableIntStateOf(0) }
     var offset by remember(key) { mutableFloatStateOf(0f) }
+    var pull by remember(key) { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
+    val minVelocity = with(LocalDensity.current) { 400.dp.toPx() }
     val connection = remember(key) {
         object : NestedScrollConnection {
+            private val max get() = screen * PULL
+            private var settling: Job? = null
+
+            /** Moves the open title area by up to [by] and says how much of it was used. */
+            private fun pullBy(by: Float): Float {
+                val next = (pull + by).coerceIn(0f, max)
+                return (next - pull).also { pull = next }
+            }
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) settling?.cancel()
+                // Scrolling up folds the title area before the list moves.
+                return if (pull > 0f && available.y < 0f) Offset(0f, pullBy(available.y)) else Offset.Zero
+            }
+
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 // Leftover downward pull at the top also reveals the bar, in case the list shrank while it was hidden.
+                val hidden = offset
                 offset = (offset + consumed.y + available.y.coerceAtLeast(0f)).coerceIn(-(height - pinnedHeight).toFloat(), 0f)
-                return Offset.Zero
+                // Only a finger opens the title area; a fast scroll to the top stops at the normal header.
+                val spare = available.y - (offset - hidden - consumed.y).coerceAtLeast(0f)
+                return if (source == NestedScrollSource.UserInput && spare > 0f && offset == 0f) Offset(0f, pullBy(spare)) else Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pull <= 0f || pull >= max) return Velocity.Zero
+                val target = settlePull(pull, max, available.y, minVelocity)
+                // On its own, so the next touch isn't held up until it has arrived.
+                settling = scope.launch {
+                    animate(pull, target, available.y, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { v, _ -> pull = v.coerceIn(0f, max) }
+                }
+                return available
             }
         }
     }
-    Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(connection)) {
-        content(with(LocalDensity.current) { height.toDp() }) { (height + offset).toInt() }
-        Column(
-            Modifier.fillMaxWidth().onSizeChanged { height = it.height }
-                .graphicsLayer { translationY = offset }.background(Aether.Oled),
-        ) {
-            header()
-            if (pinned != null) Column(Modifier.onSizeChanged { pinnedHeight = it.height }) { pinned() }
+    val state = remember(connection) { Pull({ pull }, { if (screen == 0) 0f else pull / (screen * PULL) }) }
+    CompositionLocalProvider(LocalPull provides state) {
+        Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { screen = it.height }.nestedScroll(connection)) {
+            // The whole list moves down, so nothing in it is measured again while pulling.
+            Box(Modifier.fillMaxSize().offset { IntOffset(0, pull.roundToInt()) }) {
+                content(with(LocalDensity.current) { height.toDp() }) { (height + offset).toInt() }
+            }
+            Text(
+                title, color = Aether.Text, fontSize = (Settings.titleSize.value * 1.25f).sp, fontFamily = titleFont, fontWeight = FontWeight.Bold,
+                letterSpacing = Settings.titleTracking.value.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp)
+                    .layout { measurable, c ->
+                        // Centred in the open area, however far it is open.
+                        val p = measurable.measure(c)
+                        layout(p.width, p.height) { p.place(0, ((pull - p.height) / 2).roundToInt()) }
+                    }
+                    .graphicsLayer { alpha = ((state.open() - 0.35f) / 0.65f).coerceIn(0f, 1f) }
+                    .clearAndSetSemantics {}, // the header below already says it
+            )
+            Column(
+                Modifier.fillMaxWidth().onSizeChanged { height = it.height }
+                    .graphicsLayer { translationY = offset + pull }.background(Aether.Oled),
+            ) {
+                header()
+                if (pinned != null) Column(Modifier.onSizeChanged { pinnedHeight = it.height }) { pinned() }
+            }
         }
     }
 }
+
+/** How much of the screen the open title area takes; the list then starts about 40% down. */
+private const val PULL = 0.3f
