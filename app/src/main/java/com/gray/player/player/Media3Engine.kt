@@ -20,6 +20,7 @@ import java.util.Locale
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -75,6 +76,8 @@ class Media3Engine(
             true,
         )
         .setHandleAudioBecomingNoisy(true)
+        // Keep the last seconds in memory so dragging backwards doesn't re-read the file. Longer would starve 4K of buffer.
+        .setLoadControl(DefaultLoadControl.Builder().setBackBuffer(5_000, true).build())
         .build()
 
     init {

@@ -4,6 +4,7 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.request.crossfade
 import com.gray.player.browse.ThumbFetcher
 import com.gray.player.data.Store
 import com.gray.player.data.VideoRepository
@@ -24,5 +25,6 @@ class App : Application(), SingletonImageLoader.Factory {
                 add(ThumbFetcher.Factory())
                 add(ThumbFetcher.Keyer())
             }
+            .crossfade(true)
             .build()
 }

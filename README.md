@@ -17,7 +17,7 @@ Each new build installs over the previous one.
 
 ## Build
 
-`./gradlew assembleDebug` (JDK 17+, Android SDK). CI builds every push.
+`./gradlew assembleRelease` (JDK 17+, Android SDK). CI builds every push.
 
 ## Licence
 

@@ -32,6 +32,15 @@ android {
 
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
+        // What CI ships. Android runs debuggable apps unoptimised, which makes Compose stutter.
+        release {
+            // Same id and key as the earlier debug builds, so it installs over them and keeps favorites and progress.
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
 
     compileOptions {

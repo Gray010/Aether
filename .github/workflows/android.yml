@@ -22,13 +22,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      - name: Test and build debug APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Test and build APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
       - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "aether-${GITHUB_RUN_NUMBER}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "aether-${GITHUB_RUN_NUMBER}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: aether-debug-${{ github.run_number }}
+          name: aether-${{ github.run_number }}
           path: aether-*.apk
       # A rolling "latest" pre-release, so the newest APK is always one tap away on the phone.
       - name: Publish latest build
@@ -39,4 +39,4 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest aether-*.apk --prerelease --target "$GITHUB_SHA" \
             --title "Aether build #${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})" \
-            --notes "Debug build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Install the APK on your phone; it updates the previous build in place."
+            --notes "Build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Install the APK on your phone; it updates the previous build in place."

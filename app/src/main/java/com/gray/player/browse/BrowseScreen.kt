@@ -547,7 +547,7 @@ private fun VideoGallery(
             ) {
                 groups.forEach { (title, list) ->
                     if (title.isNotEmpty()) item(key = "h:$title", contentType = "header", span = StaggeredGridItemSpan.FullLine) { SectionHeader(title) }
-                    staggeredItems(list, key = { it.id }, contentType = { "video" }) { tile(it, true) }
+                    staggeredItems(list, key = { it.id }, contentType = { "video" }) { Box(Modifier.animateItem()) { tile(it, true) } }
                 }
             }
         } else {
@@ -561,7 +561,7 @@ private fun VideoGallery(
             ) {
                 groups.forEach { (title, list) ->
                     if (title.isNotEmpty()) item(key = "h:$title", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(title) }
-                    items(list, key = { it.id }, contentType = { "video" }) { tile(it, false) }
+                    items(list, key = { it.id }, contentType = { "video" }) { Box(Modifier.animateItem()) { tile(it, false) } }
                 }
             }
         }

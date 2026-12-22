@@ -2,6 +2,8 @@ package com.gray.player.settings
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -272,12 +274,13 @@ private fun SettingRow(title: String, subtitle: String?, modifier: Modifier = Mo
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     SettingRow(
         title, null, color = Aether.Sub,
         modifier = Modifier.padding(top = 8.dp).clickable(role = Role.Button) { open = !open }
             .semantics { stateDescription = if (open) "Expanded" else "Collapsed"; heading() },
-    ) { Icon(Icons.Filled.KeyboardArrowDown, null, tint = Aether.Dim, modifier = Modifier.rotate(if (open) 180f else 0f)) }
-    if (open) content()
+    ) { Icon(Icons.Filled.KeyboardArrowDown, null, tint = Aether.Dim, modifier = Modifier.rotate(turn)) }
+    AnimatedVisibility(open) { Column { content() } }
 }
 
 @Composable
@@ -345,7 +348,7 @@ private fun FloatSlider(
 private fun SliderRow(title: String, valueLabel: String, fraction: Float, onChange: (Float) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     SettingRow(title, null, Modifier.clickable(role = Role.Button) { open = !open }) { Value(valueLabel) }
-    if (open) {
+    AnimatedVisibility(open) {
         SeekBar(fraction, onChange, onSeekEnd = {}, Modifier.padding(horizontal = 16.dp), height = 48.dp, name = title, valueText = valueLabel)
     }
 }
@@ -359,7 +362,7 @@ private fun Swatches(title: String, setting: Settings.Setting<String>) {
             Box(Modifier.size(20.dp).clip(CircleShape).background(Aether.choices[setting.value] ?: Color.Transparent))
         }
     }
-    if (open) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+    AnimatedVisibility(open) { Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
         Aether.choices.forEach { (name, color) ->
             val on = setting.value == name
             Box(
@@ -367,7 +370,7 @@ private fun Swatches(title: String, setting: Settings.Setting<String>) {
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(32.dp).clip(CircleShape).background(color).border(if (on) 3.dp else 0.dp, if (on) Aether.Text else Color.Transparent, CircleShape)) }
         }
-    }
+    } }
 }
 
 private fun toggleHiddenScan(context: android.content.Context, app: com.gray.player.App) {

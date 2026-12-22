@@ -86,7 +86,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -138,6 +140,7 @@ fun PlayerScreen(
     val notice = controller.notice
     val context = LocalContext.current
     val activity = context as Activity
+    val haptics = LocalHapticFeedback.current
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val state by engine.state.collectAsStateWithLifecycle()
 
@@ -239,6 +242,7 @@ fun PlayerScreen(
                         onLongPress = {
                             if (locked || !Settings.gestureHold.value) return@detectTapGestures
                             boosted = true
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             engine.setSpeed(Settings.holdSpeed.value)
                             show("${speedLabel(Settings.holdSpeed.value)} speed")
                         },
@@ -361,7 +365,7 @@ fun PlayerScreen(
                         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Pill("Hold to unlock")
                             Spacer(Modifier.height(8.dp))
-                            GlassButton(size = 56, onClick = {}, onLongClick = { locked = false }) {
+                            GlassButton(size = 56, onClick = {}, onLongClick = { locked = false; haptics.performHapticFeedback(HapticFeedbackType.LongPress) }) {
                                 Icon(AppIcons.Lock, "Unlock", tint = Color.White, modifier = Modifier.size(ctlIcon(24)))
                             }
                         }
