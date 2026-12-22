@@ -37,8 +37,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then
-            gh release create "v0.1.${GITHUB_RUN_NUMBER}" aether-*.apk --latest --target "$GITHUB_SHA" \
-              --title "Aether 0.1.${GITHUB_RUN_NUMBER}" \
+            gh release create "v2.0.${GITHUB_RUN_NUMBER}" aether-*.apk --latest --target "$GITHUB_SHA" \
+              --title "Aether 2.0.${GITHUB_RUN_NUMBER}" \
               --notes "Install the APK on your phone; it updates the previous version in place."
           else
             gh release delete preview --yes --cleanup-tag || true
