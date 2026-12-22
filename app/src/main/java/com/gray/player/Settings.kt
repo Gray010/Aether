@@ -22,6 +22,7 @@ object Settings {
         var value: T
             get() = state
             set(v) {
+                if (v == state) return // sliders report every finger movement, mostly without a new value
                 state = v
                 if (!applying && key in Looks.knobs) look.value = "Custom"
                 if (::prefs.isInitialized) prefs.edit { write(key, v) }

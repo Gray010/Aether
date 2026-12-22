@@ -252,17 +252,17 @@ private fun HomeSample(sections: androidx.compose.foundation.lazy.LazyListScope.
     LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) { sections(data) }
 }
 
-private val now get() = System.currentTimeMillis()
+private val now = System.currentTimeMillis()
 
 private fun sample(id: Long, name: String, width: Int, height: Int, ageDays: Int, folder: String = "Movies") = Video(
     id, Uri.parse("content://aether/sample/$id"), name, folder, folder, "Internal/$folder", 9_960_000L, 18_400_000_000L,
     width, height, now - ageDays * 86_400_000L,
 )
 
-private val SampleNew get() = sample(1, "Dune Part Two", 3840, 1608, 0)
-private val SampleOld get() = sample(2, "Interstellar", 1920, 1080, 30)
-private val Samples get() = listOf(SampleNew, sample(3, "Screen recording", 1080, 1920, 0, "Camera"), SampleOld, sample(4, "Perfect Days", 1440, 1080, 20, "Camera"))
-private val SampleFolder get() = Folder("movies", "Movies", "Movies", Samples)
-private val SampleFolder2 get() = Folder("anime", "Frieren", "Anime/Frieren", Samples.take(2))
+private val SampleNew = sample(1, "Dune Part Two", 3840, 1608, 0)
+private val SampleOld = sample(2, "Interstellar", 1920, 1080, 30)
+private val Samples = listOf(SampleNew, sample(3, "Screen recording", 1080, 1920, 0, "Camera"), SampleOld, sample(4, "Perfect Days", 1440, 1080, 20, "Camera"))
+private val SampleFolder = Folder("movies", "Movies", "Movies", Samples)
+private val SampleFolder2 = Folder("anime", "Frieren", "Anime/Frieren", Samples.take(2))
 private val SamplePart = Progress(4_300_000, 9_960_000)
 private val SampleDone = Progress(9_900_000, 9_960_000)

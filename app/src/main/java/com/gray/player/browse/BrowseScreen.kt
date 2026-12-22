@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -162,6 +164,7 @@ fun BrowseScreen(
     val folders = remember(allFolders, hidden, showHidden, sort, descending) {
         allFolders.filter { showHidden || it.id !in hidden }.sortedWith(folderComparator(sort, descending))
     }
+    val unwatched = remember(allFolders, progress) { allFolders.associate { f -> f.id to f.videos.count { it.key !in progress } } }
     val currentFolder = remember(allFolders, folderId) { folderId?.let { id -> allFolders.firstOrNull { it.id == id } } }
     val visible = remember(all, hidden, showHidden) { if (showHidden) all else all.filter { it.folderId !in hidden } }
     val videoOrder = remember(sort, descending) { videoComparator(sort, descending) }
@@ -202,7 +205,7 @@ fun BrowseScreen(
             }
         }
         if (currentFolder != null && !selecting) {
-            val idByPath = allFolders.associate { it.path.trim('/') to it.id }
+            val idByPath = remember(allFolders) { allFolders.associate { it.path.trim('/') to it.id } }
             Breadcrumbs(remember(currentFolder.path, idByPath) { crumbsFor(currentFolder.path) { idByPath[it] } }, onRoot = { onFolder(null) }, onFolder = { onFolder(it) })
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -271,7 +274,7 @@ fun BrowseScreen(
                 items(folders, key = { it.id }) { folder ->
                     FolderItem(
                         folder, folder.id in hidden, layout,
-                        unwatched = folder.videos.count { it.key !in progress },
+                        unwatched = unwatched[folder.id] ?: 0,
                         onOpen = { onFolder(folder.id) },
                         onToggleHidden = { store.toggleHidden(folder.id) },
                     )
@@ -615,9 +618,17 @@ private fun folderComparator(sort: SortBy, descending: Boolean): Comparator<Fold
 /** Videos split into sections by the "Group by" setting; date groups come newest first. */
 internal fun sections(videos: List<Video>, mode: String): List<Pair<String, List<Video>>> {
     if (mode == "None") return listOf("" to videos)
-    val format = SimpleDateFormat(if (mode == "Day") "EEE, d MMM yyyy" else "MMMM yyyy", Locale.getDefault())
-    val groups = videos.groupBy { if (mode == "Folder") it.folderName else format.format(Date(it.dateAdded)) }.toList()
-    return if (mode == "Folder") groups else groups.sortedByDescending { (_, v) -> v.maxOf { it.dateAdded } }
+    if (mode == "Folder") return videos.groupBy { it.folderName }.toList()
+    return dateSections(videos, byDay = mode == "Day") { it.dateAdded }
+}
+
+/** Groups by calendar day or month and formats each title once, not once per video. */
+internal fun <T> dateSections(items: List<T>, byDay: Boolean, date: (T) -> Long): List<Pair<String, List<T>>> {
+    val format = SimpleDateFormat(if (byDay) "EEE, d MMM yyyy" else "MMMM yyyy", Locale.getDefault())
+    val zone = ZoneId.systemDefault()
+    return items.groupBy { item -> Instant.ofEpochMilli(date(item)).atZone(zone).toLocalDate().let { if (byDay) it else it.withDayOfMonth(1) } }
+        .toList().sortedByDescending { it.first }
+        .map { (_, group) -> format.format(Date(date(group.first()))) to group }
 }
 
 /**

@@ -56,7 +56,8 @@ import com.gray.player.data.Video
 class TreeNode(val name: String, val path: String) {
     val dirs = sortedMapOf<String, TreeNode>(String.CASE_INSENSITIVE_ORDER)
     var folder: Folder? = null
-    val size: Long get() = (folder?.totalSize ?: 0L) + dirs.values.sumOf { it.size }
+    // Read only once the tree is built; every folder row shows it.
+    val size: Long by lazy { (folder?.totalSize ?: 0L) + dirs.values.sumOf { it.size } }
     val allPaths: List<String> get() = listOf(path) + dirs.values.flatMap { it.allPaths }
 }
 
@@ -121,7 +122,7 @@ fun TreeList(
                 )
             }
         }
-        items(rows, key = { r -> if (r is TreeRow.Dir) "d:${r.node.path}" else "v:${(r as TreeRow.File).video.id}" }) { row ->
+        items(rows, key = { r -> if (r is TreeRow.Dir) "d:${r.node.path}" else "v:${(r as TreeRow.File).video.id}" }, contentType = { it is TreeRow.Dir }) { row ->
             when (row) {
                 is TreeRow.Dir -> DirRow(
                     row.node, row.depth, open = row.node.path !in collapsed,

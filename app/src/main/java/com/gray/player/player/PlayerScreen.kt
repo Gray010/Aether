@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -346,7 +347,7 @@ fun PlayerScreen(
             )
         }
         val topInset = if (inline) Modifier else Modifier.safeDrawingPadding()
-        overlay?.let { Pill(it, Modifier.align(overlayAt).then(topInset).padding(horizontal = 12.dp).padding(top = if (controls) 64.dp else 12.dp)) }
+        Readout({ overlay }, { overlayAt }, topInset.padding(horizontal = 12.dp).padding(top = if (controls) 64.dp else 12.dp))
         notice?.let { Pill(it, Modifier.align(Alignment.TopCenter).then(topInset).padding(top = 112.dp)) }
 
         AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
@@ -448,6 +449,12 @@ fun PlayerScreen(
             }
         }
     }
+}
+
+/** The gesture readout, in its own scope: it changes on every finger movement, and the player must not redraw with it. */
+@Composable
+private fun BoxScope.Readout(text: () -> String?, at: () -> Alignment, modifier: Modifier) {
+    text()?.let { Pill(it, Modifier.align(at()).then(modifier)) }
 }
 
 /** Passive, display-only pill (notices, gesture readouts): one quiet dark style. */

@@ -1,7 +1,9 @@
 package com.gray.player.data
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 
+@Immutable // Uri never changes, but Compose cannot tell
 data class Video(
     val id: Long,
     val uri: Uri,

@@ -122,6 +122,9 @@ fun HomeScreen(
             }
         } else ScreenHeader("Aether", AppIcons.Logo) { SearchButton(onSearch) }
     }) { top, _ ->
+        val data = remember(added, spaces, lastPlayed, progress, onOpen, onStartOver, onFolder, onAllFolders, onSeeAll) {
+            HomeData(added, spaces, lastPlayed, progress, onOpen, onStartOver, onFolder, onAllFolders, onSeeAll)
+        }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = top, bottom = if (dock) 104.dp else 26.dp)) {
                 if (all.isEmpty()) {
@@ -137,7 +140,6 @@ fun HomeScreen(
                     }
                 }
 
-                val data = HomeData(added, spaces, lastPlayed, progress, onOpen, onStartOver, onFolder, onAllFolders, onSeeAll)
                 continueSection(data)
                 recentSection(data)
                 folderSection(data)
@@ -158,6 +160,8 @@ class HomeData(
     val onFolder: (String) -> Unit,
     val onAllFolders: () -> Unit,
     val onSeeAll: () -> Unit,
+    /** New videos per folder id, counted once instead of each time a folder scrolls into view. */
+    val unwatched: Map<String, Int> = spaces.associate { f -> f.id to f.videos.count { it.key !in progress } },
 )
 
 internal fun LazyListScope.continueSection(d: HomeData) = with(d) {
@@ -214,7 +218,7 @@ internal fun LazyListScope.folderSection(d: HomeData) = with(d) {
                     horizontalArrangement = Arrangement.spacedBy(Settings.railGap.value.dp),
                 ) {
                     items(spaces, key = { it.id }) { folder ->
-                        FolderTile(folder, false, folder.unwatched(progress), onClick = { onFolder(folder.id) }, modifier = Modifier.width((Settings.homeRailWidth.value * 0.7f).dp))
+                        FolderTile(folder, false, unwatched[folder.id] ?: 0, onClick = { onFolder(folder.id) }, modifier = Modifier.width((Settings.homeRailWidth.value * 0.7f).dp))
                     }
                 }
             }
@@ -226,14 +230,14 @@ internal fun LazyListScope.folderSection(d: HomeData) = with(d) {
                         horizontalArrangement = Arrangement.spacedBy(Settings.gapAcross.value.dp),
                     ) {
                         row.forEach { folder ->
-                            FolderTile(folder, false, folder.unwatched(progress), onClick = { onFolder(folder.id) }, modifier = Modifier.weight(1f))
+                            FolderTile(folder, false, unwatched[folder.id] ?: 0, onClick = { onFolder(folder.id) }, modifier = Modifier.weight(1f))
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
             else -> items(spaces.take(5), key = { "space-${it.id}" }) { folder ->
-                FolderRow(folder, false, folder.unwatched(progress), onClick = { onFolder(folder.id) }, modifier = Modifier.padding(horizontal = side, vertical = 4.dp))
+                FolderRow(folder, false, unwatched[folder.id] ?: 0, onClick = { onFolder(folder.id) }, modifier = Modifier.padding(horizontal = side, vertical = 4.dp))
             }
         }
     }
@@ -245,8 +249,6 @@ private fun SearchButton(onClick: () -> Unit) {
         Icon(Icons.Filled.Search, "Search videos", tint = Aether.Text, modifier = Modifier.size(iconSize(24)))
     }
 }
-
-private fun Folder.unwatched(progress: Map<String, Progress>) = videos.count { it.key !in progress }
 
 private fun leftText(p: Progress): String {
     val minutes = ((p.durationMs - p.positionMs) / 60_000).toInt().coerceAtLeast(0)
