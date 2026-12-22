@@ -3,6 +3,8 @@ package com.gray.player.player
 import com.gray.player.Settings
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -31,6 +33,10 @@ class MpvEngine(
     private val lastDrops = mutableMapOf<String, Long>()
     private var loaded = false
     private var released = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val previews = SeekQueue { mpv.command(arrayOf("seek", seconds(it), "absolute+keyframes")) }
+    @Volatile private var scrubbing = false
+    private var resumeAfterScrub = false
 
     // Direct-to-surface decoding is the most battery-friendly path; the other modes render with GL.
     private val vo = if (decoder == Decoder.HARDWARE) "mediacodec_embed" else "gpu"
@@ -124,9 +130,24 @@ class MpvEngine(
     override fun pause() = mpv.setPropertyBoolean("pause", true)
 
     override fun seekTo(ms: Long, exact: Boolean) {
+        if (released) return
         position = ms
         meter.reset(SystemClock.elapsedRealtime())
-        mpv.command(arrayOf("seek", seconds(ms), if (exact) "absolute+exact" else "absolute+keyframes"))
+        if (!exact) {
+            if (!scrubbing) {
+                scrubbing = true
+                resumeAfterScrub = _state.value.playing
+                pause()
+            }
+            previews.offer(ms)
+            return
+        }
+        previews.clear()
+        mpv.command(arrayOf("seek", seconds(ms), "absolute+exact"))
+        if (scrubbing) {
+            scrubbing = false
+            if (resumeAfterScrub) play()
+        }
     }
 
     override fun setSpeed(speed: Float) {
@@ -176,7 +197,7 @@ class MpvEngine(
 
     override fun eventProperty(property: String, value: Double) {
         when (property) {
-            "time-pos" -> position = (value * 1000).toLong()
+            "time-pos" -> if (!scrubbing) position = (value * 1000).toLong()
             "duration" -> _state.update { it.copy(durationMs = (value * 1000).toLong()) }
         }
     }
@@ -195,14 +216,17 @@ class MpvEngine(
 
     override fun eventProperty(property: String, value: Boolean) {
         when (property) {
-            "pause" -> _state.update { it.copy(playing = !value) }
+            // The pause while dragging is ours, not the user's.
+            "pause" -> if (!scrubbing) _state.update { it.copy(playing = !value) }
             "paused-for-cache" -> _state.update { it.copy(buffering = value) }
             "eof-reached" -> _state.update { it.copy(ended = value) }
         }
     }
 
     override fun event(eventId: Int) {
-        if (eventId == MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART) _state.update { it.copy(buffering = false) }
+        if (eventId != MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART) return
+        _state.update { it.copy(buffering = false) }
+        handler.post { if (!released && scrubbing) previews.done() }
     }
 
     override fun eventEndFile(reason: Int, error: Int) {

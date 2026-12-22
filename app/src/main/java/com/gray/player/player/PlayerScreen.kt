@@ -176,6 +176,14 @@ fun PlayerScreen(
             controller.muted = inline && Settings.mutePlayerTab.value
         }
     }
+    // Leaving mid-drag must end the drag, or the video stays held.
+    DisposableEffect(engine) { onDispose { if (scrubbing) { scrubbing = false; engine.seekTo(position) } } }
+    // Short waits after a seek are normal; a spinner flashing each time looks like a stutter.
+    var spinner by remember { mutableStateOf(false) }
+    LaunchedEffect(state.buffering) {
+        if (state.buffering) delay(400)
+        spinner = state.buffering
+    }
     // The brightness set by swiping beats the system's for every video until the app closes; menus use the system's.
     DisposableEffect(activity) {
         sessionBrightness?.let(activity::setBrightness)
@@ -255,7 +263,8 @@ fun PlayerScreen(
                         val startVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
                         val startBrightness = sessionBrightness ?: systemBrightness(context)
                         var target = startPos
-                        do {
+                        var dragged = false
+                        try { do {
                             val event = awaitPointerEvent()
                             if (Settings.gesturePinch.value && event.changes.count { it.pressed } >= 2 && !boosted) {
                                 mode = Drag.ZOOM
@@ -281,6 +290,7 @@ fun PlayerScreen(
                                     val d = engine.state.value.durationMs
                                     target = (startPos + (total.x / size.width * Settings.swipeSeekSeconds.value * 1000f).toLong())
                                         .coerceIn(0, if (d > 0) d else Long.MAX_VALUE)
+                                    dragged = true
                                     engine.seekTo(target, exact = false)
                                     val delta = (target - startPos) / 1000
                                     show("${if (delta >= 0) "+" else "−"}${abs(delta)} s  ·  ${formatDuration(target)}")
@@ -301,8 +311,10 @@ fun PlayerScreen(
                                 else -> Unit
                             }
                             if (mode != Drag.NONE) change.consume()
-                        } while (event.changes.any { it.pressed })
-                        if (mode == Drag.SEEK) engine.seekTo(target)
+                        } while (event.changes.any { it.pressed }) } finally {
+                            // Also when a second finger or a closing screen cuts the drag short, or the video stays held.
+                            if (dragged) engine.seekTo(target)
+                        }
                         if (mode != Drag.NONE) overlay = null
                     }
                 },
@@ -437,7 +449,7 @@ fun PlayerScreen(
             }
         }
         // The one thing allowed in the centre: a small spinner while buffering, also with controls showing.
-        if (state.buffering) {
+        if (spinner) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White, strokeWidth = 3.dp)
         }
     }

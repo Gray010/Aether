@@ -142,9 +142,10 @@ fun PreviewSheet(
                         onSeek = {
                             dragging = true
                             fraction = it
+                            player.setScrubbingModeEnabled(true)
                             player.seekTo((it * video.durationMs).toLong())
                         },
-                        onSeekEnd = { dragging = false },
+                        onSeekEnd = { dragging = false; player.setScrubbingModeEnabled(false) },
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     Row {

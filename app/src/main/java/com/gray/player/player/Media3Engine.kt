@@ -18,6 +18,7 @@ import androidx.media3.common.text.CueGroup
 import com.gray.player.Settings
 import java.util.Locale
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
@@ -44,6 +45,7 @@ class Media3Engine(
     private val meter = StutterMeter().apply { reset(SystemClock.elapsedRealtime()) }
     private var normalSpeed = true
     private var wasReady = false
+    private var released = false
     // A slow network also rebuffers, and another decoder can't fix that.
     private val local = uri.scheme != "http" && uri.scheme != "https"
     private val handler = Handler(Looper.getMainLooper())
@@ -80,8 +82,9 @@ class Media3Engine(
             override fun onEvents(player: Player, events: Player.Events) {
                 _state.update {
                     it.copy(
-                        playing = player.isPlaying,
-                        buffering = player.playbackState == Player.STATE_BUFFERING,
+                        // Not isPlaying: that turns false during every seek and makes the controls flicker.
+                        playing = !Util.shouldShowPlayButton(player),
+                        buffering = player.playbackState == Player.STATE_BUFFERING && !this@Media3Engine.player.isScrubbingModeEnabled,
                         ended = player.playbackState == Player.STATE_ENDED,
                         durationMs = player.duration.takeIf { d -> d != C.TIME_UNSET } ?: it.durationMs,
                     )
@@ -150,8 +153,10 @@ class Media3Engine(
     override fun pause() = player.pause()
 
     override fun seekTo(ms: Long, exact: Boolean) {
+        if (released) return
         meter.reset(SystemClock.elapsedRealtime())
-        player.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
+        player.setScrubbingModeEnabled(!exact) // shows one frame per seek instead of restarting on every movement
+        player.setSeekParameters(if (exact) NEAR else SeekParameters.CLOSEST_SYNC)
         player.seekTo(ms)
     }
 
@@ -163,6 +168,7 @@ class Media3Engine(
 
     override fun setMuted(muted: Boolean) { player.volume = if (muted) 0f else 1f }
     override fun release() {
+        released = true
         handler.removeCallbacks(pollDrops)
         player.release()
     }
@@ -198,6 +204,9 @@ class Media3Engine(
     }
 
     private companion object {
+        /** Use a keyframe if one is within a second (instant); otherwise land exactly. */
+        val NEAR = SeekParameters(1_000_000, 1_000_000)
+
         fun renderers(context: Context, decoder: Decoder, avoid: Set<String>) = DefaultRenderersFactory(context)
             .setEnableDecoderFallback(true)
             .setMediaCodecSelector { mime, secure, tunneling ->

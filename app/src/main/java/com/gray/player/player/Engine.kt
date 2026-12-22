@@ -38,6 +38,27 @@ data class EngineState(
 
 data class SubTrack(val id: String, val label: String)
 
+/**
+ * Lets one seek finish before the next starts, keeping only the newest position. Without it every finger
+ * movement cancels the seek before it, and no frame ever reaches the screen.
+ */
+class SeekQueue(private val send: (Long) -> Unit) {
+    private var busy = false
+    private var next: Long? = null
+
+    fun offer(ms: Long) {
+        if (busy) next = ms else { busy = true; send(ms) }
+    }
+
+    /** The last seek is on screen. */
+    fun done() {
+        busy = false
+        next?.let { next = null; offer(it) }
+    }
+
+    fun clear() { busy = false; next = null }
+}
+
 /** One playback backend. Created per file; [release] it before making another. */
 interface Engine {
     val kind: EngineKind
@@ -48,6 +69,7 @@ interface Engine {
     fun attach(view: SurfaceView)
     fun play()
     fun pause()
+    /** [exact] false is a finger still dragging: playback holds and shows quick previews until an exact seek ends it. */
     fun seekTo(ms: Long, exact: Boolean = true)
     fun setSpeed(speed: Float)
     fun setMuted(muted: Boolean)

@@ -53,4 +53,16 @@ class AutoPickerTest {
     fun stutterSkipsHardwareTheFileCantUse() {
         assertEquals(null, AutoPicker.afterStutter(setOf(EngineKind.MPV to Decoder.SOFTWARE), hardware = false))
     }
+
+    @Test
+    fun draggingSeeksOneAtATimeToTheNewestSpot() {
+        val sent = mutableListOf<Long>()
+        val queue = SeekQueue { sent += it }
+        queue.offer(1); queue.offer(2); queue.offer(3)
+        assertEquals(listOf(1L), sent)
+        queue.done(); queue.done()
+        assertEquals(listOf(1L, 3L), sent)
+        queue.offer(4)
+        assertEquals(listOf(1L, 3L, 4L), sent)
+    }
 }
