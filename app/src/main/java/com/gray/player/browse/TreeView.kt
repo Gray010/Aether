@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.gray.player.Aether
+import com.gray.player.LocalBarSpace
 import com.gray.player.Settings
 import com.gray.player.iconSize
 import com.gray.player.data.Folder
@@ -110,7 +111,7 @@ fun TreeList(
     val rows = remember(tree, collapsed, order) { flatten(tree, collapsed, order) }
     val allCollapsed = collapsed.containsAll(everything)
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = top, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = top, bottom = 24.dp + LocalBarSpace.current)) {
         item {
             Row(Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.End) {
                 Text(

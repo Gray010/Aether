@@ -9,7 +9,7 @@ class Look(val name: String, val blurb: String, val layout: Layout, val values: 
 object Looks {
     private val base: Map<String, Any> = mapOf(
         "accent" to "Red", "background" to "OLED", "title_font" to "Slab", "title_size" to 26, "corner_radius" to 12,
-        "show_borders" to false, "gallery_style" to "Grid", "nav_style" to "Pill",
+        "show_borders" to false, "gallery_style" to "Grid", "nav_style" to "Split",
         "home_header" to "Large", "show_storage_pill" to false, "home_continue" to "Hero", "home_recent" to "Rail",
         "home_folders" to "Covers", "home_rail_width" to 216,
         "scope_style" to "Chips", "search_style" to "Icon", "grid_columns" to 2, "gap_across" to 10, "gap_down" to 18,

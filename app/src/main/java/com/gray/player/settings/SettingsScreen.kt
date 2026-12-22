@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
+import com.gray.player.LocalBarSpace
 import com.gray.player.Look
 import com.gray.player.Looks
 import com.gray.player.SectionLabel
@@ -124,7 +126,7 @@ fun SettingsScreen(store: Store, videos: List<Video>) {
 
     CompositionLocalProvider(LocalFilesLayout provides layout, LocalPreviewFocus provides { preview = it }) {
         Row(Modifier.fillMaxSize()) {
-            if (wide) pane(Modifier.weight(0.7f).fillMaxHeight().padding(start = 16.dp, top = 12.dp, bottom = 12.dp))
+            if (wide) pane(Modifier.weight(0.7f).fillMaxHeight().padding(start = 16.dp, top = 12.dp, bottom = 12.dp + LocalBarSpace.current))
             Box(Modifier.weight(1f)) {
                 CollapsingHeader(
                     key = section to page,
@@ -138,7 +140,7 @@ fun SettingsScreen(store: Store, videos: List<Video>) {
                     },
                 ) { top, _ ->
                     val list = key(section, page) { rememberLazyListState() }
-                    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = top, bottom = 32.dp)) {
+                    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = top, bottom = 32.dp + LocalBarSpace.current)) {
                         if (open != null) {
                             itemsOf(open.id)
                             return@LazyColumn
@@ -545,7 +547,8 @@ private fun SliderRow(title: String, valueLabel: String, fraction: Float, previe
 internal fun Swatches(title: String, setting: Settings.Setting<String>, preview: Preview? = null) {
     val pick = showing<String>(preview) { setting.value = it }
     SettingRow(title, setting.value, control = {
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
+        // The 48 dp tap areas reach 8 dp past the circles; pull the row back so the first circle sits on the edge.
+        Row(Modifier.offset(x = (-8).dp).horizontalScroll(rememberScrollState())) {
             Aether.choices.forEach { (name, color) ->
                 val on = setting.value == name
                 Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { pick(name) }, Alignment.Center) {

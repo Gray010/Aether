@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
+import com.gray.player.LocalBarSpace
 import com.gray.player.SectionLabel
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.DetailsSheet
@@ -74,6 +75,7 @@ fun NowPlayingScreen(
     controller: PlaybackController,
     onOpen: (Video) -> Unit,
     onFullscreen: () -> Unit,
+    active: Boolean,
     onOpenLink: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -93,8 +95,8 @@ fun NowPlayingScreen(
         OpenLinkDialog(recent.filter { it.startsWith("http") }, onDismiss = { askLink = false }) { askLink = false; onOpenLink(it) }
     }
     // Nothing loaded yet: queue up the last played video (or the newest) so the tab is never empty.
-    LaunchedEffect(current) {
-        if (controller.uri == null && current != null) controller.load(current.uri, current.name)
+    LaunchedEffect(current, active) {
+        if (active && controller.uri == null && current != null) controller.load(current.uri, current.name)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -197,7 +199,7 @@ fun NowPlayingScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.dp + LocalBarSpace.current))
         }
     }
 }

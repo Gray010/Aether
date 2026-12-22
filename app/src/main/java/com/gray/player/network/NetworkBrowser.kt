@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
+import com.gray.player.LocalBarSpace
 import com.gray.player.browse.AppIcons
 import com.gray.player.iconSize
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,7 @@ import kotlinx.coroutines.withContext
 
 /** Files tab "Network": saved SMB shares, their folders, and their videos. */
 @Composable
-fun NetworkBrowser(servers: SmbServers, top: Dp, onPlay: (Uri, String) -> Unit) {
+fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, String) -> Unit) {
     val list by servers.servers.collectAsStateWithLifecycle()
     var serverId by rememberSaveable { mutableStateOf<String?>(null) }
     var path by rememberSaveable { mutableStateOf("") }
@@ -66,7 +67,7 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, onPlay: (Uri, String) -> Unit) 
     var removing by remember { mutableStateOf<SmbServer?>(null) }
     val server = list.firstOrNull { it.id == serverId }
 
-    BackHandler(enabled = server != null) {
+    BackHandler(enabled = active && server != null) {
         if (path.isEmpty()) serverId = null else path = path.substringBeforeLast('\\', "")
     }
     editing?.let { s -> ServerDialog(s, onDismiss = { editing = null }) { servers.save(it); editing = null } }
@@ -82,7 +83,7 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, onPlay: (Uri, String) -> Unit) 
     }
 
     if (server == null) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 24.dp + LocalBarSpace.current)) {
             items(list, key = { it.id }) { s ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { serverId = s.id; path = "" }.padding(vertical = 10.dp),
@@ -120,7 +121,7 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, onPlay: (Uri, String) -> Unit) 
         value = null
         value = withContext(Dispatchers.IO) { runCatching { SmbBridge.list(server, path) } }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 24.dp + LocalBarSpace.current)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { if (path.isEmpty()) serverId = null else path = path.substringBeforeLast('\\', "") }) {

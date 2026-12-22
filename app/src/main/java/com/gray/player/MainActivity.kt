@@ -12,6 +12,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalLayoutDirection
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -119,12 +127,24 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AetherApp(app: App, controller: PlaybackController) {
-    var tab by rememberSaveable { mutableStateOf(runCatching { Tab.valueOf(Settings.startTab.value) }.getOrDefault(Tab.HOME)) }
+    // Home, Files and Player are pages to swipe between; Settings lies on top of them.
+    val pager = rememberPagerState(remember { swipeTabs.indexOfFirst { it.name == Settings.startTab.value }.coerceAtLeast(0) }) { swipeTabs.size }
+    var inSettings by rememberSaveable { mutableStateOf(false) }
+    // The page the swipe has settled on, so passing by the Player neither loads nor pauses anything.
+    val tab = if (inSettings) Tab.SETTINGS else swipeTabs[pager.settledPage]
+    val swiping = rememberCoroutineScope()
+    val goTo: (Tab) -> Unit = { t ->
+        when {
+            t == Tab.SETTINGS -> inSettings = true
+            inSettings -> { inSettings = false; pager.requestScrollToPage(swipeTabs.indexOf(t)) }
+            else -> { swiping.launch { pager.animateScrollToPage(swipeTabs.indexOf(t)) } }
+        }
+    }
     var folderId by rememberSaveable { mutableStateOf<String?>(null) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     var filesRequest by remember { mutableStateOf<FilesRequest?>(null) }
-    val showAllVideos = { search: Boolean -> folderId = null; filesRequest = FilesRequest(search); tab = Tab.FILES }
-    val openFolder = { id: String -> folderId = id; tab = Tab.FILES }
+    val showAllVideos = { search: Boolean -> folderId = null; filesRequest = FilesRequest(search); goTo(Tab.FILES) }
+    val openFolder = { id: String -> folderId = id; goTo(Tab.FILES) }
     var askResume by remember { mutableStateOf<Pair<Video, Long>?>(null) }
     // Outside the Player tab a tap goes straight to full screen; inside it, the video plays in place.
     val play = { video: Video, fromStart: Boolean ->
@@ -148,7 +168,8 @@ private fun AetherApp(app: App, controller: PlaybackController) {
             dismissButton = { TextButton(onClick = { askResume = null; play(video, true) }) { Text("Start over") } },
         )
     }
-    BackHandler(enabled = tab != Tab.HOME && folderId == null) { tab = Tab.HOME }
+    // Settings and Files close their own pages first: their handlers are composed later, so they win.
+    BackHandler(enabled = tab != Tab.HOME) { if (inSettings) inSettings = false else goTo(Tab.HOME) }
     LaunchedEffect(tab, fullscreen) { if (tab != Tab.PLAYER && !fullscreen) controller.pause() }
 
     val activity = LocalActivity.current
@@ -178,27 +199,44 @@ private fun AetherApp(app: App, controller: PlaybackController) {
         return
     }
 
+    val floating = Settings.navStyle.value == "Split"
     Scaffold(
         containerColor = Aether.Oled,
         bottomBar = {
-            AetherNavBar(tab, onSelect = { if (tab == it && it == Tab.FILES) folderId = null else tab = it })
+            AetherNavBar(
+                if (inSettings) Tab.SETTINGS else swipeTabs[pager.currentPage],
+                onSelect = { if (tab == it && it == Tab.FILES) folderId = null else goTo(it) },
+                position = { pager.currentPage + pager.currentPageOffsetFraction },
+            )
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when (tab) {
-                Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onStartOver = { play(it, true) }, onFolder = openFolder, onAllFolders = { folderId = null; tab = Tab.FILES }, onSeeAll = { showAllVideos(false) }, onSearch = { showAllVideos(true) })
-                Tab.FILES -> BrowseScreen(
-                    app.repository, app.store, folderId, onFolder = { folderId = it }, onOpen = onOpen, onStartOver = { play(it, true) },
-                    servers = app.servers, onPlayLink = { uri, name -> controller.load(uri, name); fullscreen = true },
-                    request = filesRequest, onRequestHandled = { filesRequest = null },
-                )
-                Tab.PLAYER -> NowPlayingScreen(
-                    app.repository, app.store, controller, onOpen, onFullscreen = { fullscreen = true },
-                    onOpenLink = { link ->
-                        controller.load(Uri.parse(link), link.substringBefore('?').trimEnd('/').substringAfterLast('/').ifBlank { link })
-                    },
-                )
-                Tab.SETTINGS -> SettingsScreen(app.store, app.repository.videos.collectAsStateWithLifecycle().value.orEmpty())
+        // Screens run on behind a floating bar, and keep the space it covers free at the end of their lists.
+        val bar = padding.calculateBottomPadding()
+        val side = LocalLayoutDirection.current
+        Box(
+            Modifier.padding(
+                padding.calculateStartPadding(side), padding.calculateTopPadding(), padding.calculateEndPadding(side), if (floating) 0.dp else bar,
+            ).fillMaxSize(),
+        ) {
+            CompositionLocalProvider(LocalBarSpace provides if (floating) bar else 0.dp) {
+                if (inSettings) SettingsScreen(app.store, app.repository.videos.collectAsStateWithLifecycle().value.orEmpty())
+                else HorizontalPager(pager, Modifier.fillMaxSize(), key = { swipeTabs[it] }) { page ->
+                    val active = pager.settledPage == page
+                    when (swipeTabs[page]) {
+                        Tab.HOME -> HomeScreen(app.repository, app.store, onOpen, onStartOver = { play(it, true) }, onFolder = openFolder, onAllFolders = { folderId = null; goTo(Tab.FILES) }, onSeeAll = { showAllVideos(false) }, onSearch = { showAllVideos(true) })
+                        Tab.FILES -> BrowseScreen(
+                            app.repository, app.store, folderId, onFolder = { folderId = it }, onOpen = onOpen, onStartOver = { play(it, true) },
+                            servers = app.servers, onPlayLink = { uri, name -> controller.load(uri, name); fullscreen = true },
+                            active = active, request = filesRequest, onRequestHandled = { filesRequest = null },
+                        )
+                        else -> NowPlayingScreen(
+                            app.repository, app.store, controller, onOpen, onFullscreen = { fullscreen = true }, active = active,
+                            onOpenLink = { link ->
+                                controller.load(Uri.parse(link), link.substringBefore('?').trimEnd('/').substringAfterLast('/').ifBlank { link })
+                            },
+                        )
+                    }
+                }
             }
         }
     }

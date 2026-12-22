@@ -72,6 +72,11 @@ object Settings {
             }
             prefs.edit { putBoolean("spaces_home", true) }
         }
+        // Once: the old default tab bar becomes the floating one; a style picked by hand stays, and Pill stays available.
+        if (!prefs.getBoolean("split_bar", false)) {
+            bulk { if (navStyle.value == "Pill") navStyle.value = "Split" }
+            prefs.edit { putBoolean("split_bar", true) }
+        }
     }
 
     fun resetAll() = bulk { all.forEach { it.reset() } }
@@ -197,7 +202,7 @@ object Settings {
     /** The look currently in use: a preset name from [Looks], or "Custom" once any look knob is changed. */
     val look = Setting("look", "Marquee")
     val titleFont = Setting("title_font", "Slab") // Slab, Roboto, Condensed
-    val navStyle = Setting("nav_style", "Pill") // Pill, Bar, Icons only
+    val navStyle = Setting("nav_style", "Split") // Split, Pill, Bar, Icons only
     val homeHeader = Setting("home_header", "Large") // Large, Compact, Chips
     val homeContinue = Setting("home_continue", "Hero") // Hero, Rail, List, Dock, Off
     val homeRecent = Setting("home_recent", "Rail") // Rail, Grid, Wall, Feed, Off

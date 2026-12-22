@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.gray.player.Aether
+import com.gray.player.LocalBarSpace
 import com.gray.player.SectionLabel
 import com.gray.player.Settings
 import com.gray.player.iconSize
@@ -130,7 +131,7 @@ fun HomeScreen(
             HomeData(added, spaces, lastPlayed, progress, onOpen, onStartOver, onFolder, onAllFolders, onSeeAll)
         }
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = top, bottom = if (dock) 104.dp else 26.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = top, bottom = (if (dock) 104.dp else 26.dp) + LocalBarSpace.current)) {
                 if (all.isEmpty()) {
                     item { Text("No videos on this phone yet", color = Aether.Sub, modifier = Modifier.padding(18.dp)) }
                 }
@@ -150,7 +151,7 @@ fun HomeScreen(
                 if (foldersMode != "Spaces") folderSection(data)
             }
             val playing = lastPlayed.firstOrNull()
-            if (dock && playing != null) Dock(playing, progress.getValue(playing.key), onResume = { onOpen(playing) }, Modifier.align(Alignment.BottomCenter))
+            if (dock && playing != null) Dock(playing, progress.getValue(playing.key), onResume = { onOpen(playing) }, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBarSpace.current))
         }
     }
 }
@@ -438,7 +439,7 @@ internal fun Section(label: String, hint: String? = null, onHint: (() -> Unit)? 
             hint,
             color = if (onHint != null) Aether.Indigo else Aether.Dim,
             fontSize = Settings.metaSize.value.sp,
-            modifier = if (onHint != null) Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onHint).padding(horizontal = 8.dp).wrapContentHeight() else Modifier,
+            modifier = if (onHint != null) Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onHint).padding(start = 8.dp).wrapContentHeight() else Modifier,
         )
     }
 }

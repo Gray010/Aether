@@ -35,8 +35,9 @@ internal fun LazyListScope.headerKnobs() {
 }
 
 internal fun LazyListScope.tabKnobs() {
-    item { Choice("Tab bar", null, opts("Pill", "Bar", "Icons only"), Settings.navStyle, Preview.Nav) }
-    item { IntSlider("Tab bar height", Settings.navHeight, 56..96, step = 4, preview = Preview.Nav) { "$it dp" } }
+    item { Choice("Tab bar", null, opts("Split", "Pill", "Bar", "Icons only"), Settings.navStyle, Preview.Nav) }
+    // The floating bar has one height.
+    if (Settings.navStyle.value != "Split") item { IntSlider("Tab bar height", Settings.navHeight, 56..96, step = 4, preview = Preview.Nav) { "$it dp" } }
 }
 
 internal fun LazyListScope.homeKnobs() {

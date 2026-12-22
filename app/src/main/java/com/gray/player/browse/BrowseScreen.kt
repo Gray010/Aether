@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
+import com.gray.player.LocalBarSpace
 import com.gray.player.PillText
 import com.gray.player.data.Folder
 import com.gray.player.data.Layout
@@ -126,6 +127,7 @@ fun BrowseScreen(
     onStartOver: (Video) -> Unit,
     servers: SmbServers,
     onPlayLink: (Uri, String) -> Unit,
+    active: Boolean = true,
     request: FilesRequest? = null,
     onRequestHandled: () -> Unit = {},
 ) {
@@ -159,7 +161,8 @@ fun BrowseScreen(
     val selecting = selected.isNotEmpty()
     val actions = rememberFileActions(onChanged = { selected = emptySet(); repository.refresh() })
 
-    BackHandler(enabled = selecting || query.isNotEmpty() || folderId != null) {
+    // Not while another tab is on screen and this one is only kept nearby for a swipe.
+    BackHandler(enabled = active && (selecting || query.isNotEmpty() || folderId != null)) {
         when {
             selecting -> selected = emptySet()
             query.isNotEmpty() -> query = ""
@@ -246,7 +249,7 @@ fun BrowseScreen(
         val side = Settings.sideMargin.value.dp
         val gapX = Settings.gapAcross.value.dp
         val gapY = if (layout.listLike) 10.dp else Settings.gapDown.value.dp
-        val bottom = if (floating) 96.dp else 32.dp
+        val bottom = (if (floating) 96.dp else 32.dp) + LocalBarSpace.current
         Box(Modifier.fillMaxSize()) {
         val folderColumns = when (layout) {
             Layout.LIST, Layout.TREE -> GridCells.Adaptive(400.dp)
@@ -254,7 +257,7 @@ fun BrowseScreen(
             Layout.BIG -> GridCells.Adaptive((Settings.tileMinWidth.value * 2).dp)
         }
         when {
-            atRoot && scope == Scope.NETWORK.ordinal -> NetworkBrowser(servers, top, onPlayLink)
+            atRoot && scope == Scope.NETWORK.ordinal -> NetworkBrowser(servers, top, active, onPlayLink)
             videos == null -> Box(Modifier.fillMaxSize().padding(top = top), Alignment.Center) { CircularProgressIndicator(color = Aether.Indigo) }
             atRoot && query.isBlank() && scope != Scope.FAVORITES.ordinal && layout == Layout.TREE -> TreeList(
                 folders, hidden, videoOrder, top, selected,
@@ -310,7 +313,7 @@ fun BrowseScreen(
             sort = sort, descending = descending, onSort = store::setSort, showHidden = showHidden,
             onToggleHidden = { Settings.showHidden.value = !showHidden }, layout = layout,
             onLayout = { Settings.look.value = "Custom"; store.setLayout(it) },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBarSpace.current),
         )
         }
     }
