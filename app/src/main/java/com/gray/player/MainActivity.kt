@@ -63,6 +63,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.gray.player.player.PlaybackController
 import com.gray.player.player.PlayerScreen
@@ -197,7 +198,7 @@ private fun AetherApp(app: App, controller: PlaybackController) {
                         controller.load(Uri.parse(link), link.substringBefore('?').trimEnd('/').substringAfterLast('/').ifBlank { link })
                     },
                 )
-                Tab.SETTINGS -> SettingsScreen(app.store)
+                Tab.SETTINGS -> SettingsScreen(app.store, app.repository.videos.collectAsStateWithLifecycle().value.orEmpty())
             }
         }
     }

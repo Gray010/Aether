@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.gray.player.browse.ChipRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -37,8 +42,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,6 +76,7 @@ import com.gray.player.browse.SeekBar
 import com.gray.player.data.Layout
 import com.gray.player.data.SortBy
 import com.gray.player.data.Store
+import com.gray.player.data.Video
 import com.gray.player.iconSize
 import com.gray.player.player.Decoder
 import com.gray.player.player.EngineKind
@@ -74,56 +84,75 @@ import com.gray.player.player.PlayerLook
 import com.gray.player.titleFont
 import kotlin.math.roundToInt
 
-/** Every option in one place. Changes apply at once and are saved. */
+/** Every option in four sections, under (in landscape: beside) one preview that follows the row you last touched. */
 @Composable
-fun SettingsScreen(store: Store) {
+fun SettingsScreen(store: Store, videos: List<Video>) {
+    LaunchedEffect(videos) { previewVideos = videos.sortedByDescending { it.dateAdded }.take(4) }
     val context = LocalContext.current
     val layout by store.layout.collectAsStateWithLifecycle()
     val sort by store.sort.collectAsStateWithLifecycle()
     var confirmReset by remember { mutableStateOf(false) }
 
+    var section by rememberSaveable { mutableIntStateOf(0) }
+    // With "Tiles", a section is a set of tiles and [page] is the one that is open.
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = page != null) { page = null }
-    val current = categories.firstOrNull { it.id == page }
+    val inSection = categories.filter { it.section == section }
+    val open = inSection.firstOrNull { it.id == page }
+    val tiles = Settings.settingsStyle.value == "Tiles" && open == null
 
-    CollapsingHeader(key = page, header = {
-        if (current == null) ScreenHeader("Settings", Icons.Filled.SettingsIcon)
-        else ScreenHeader(current.title, Icons.Filled.SettingsIcon, onBack = { page = null })
-    }) { top, _ ->
-    CompositionLocalProvider(LocalFilesLayout provides layout) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = top, bottom = 32.dp)) {
-        when (page) {
-            "playback" -> playbackItems()
-            "controls" -> controlsItems()
-            "look" -> lookItems()
-            "gestures" -> gestureItems()
-            "subtitles" -> subtitleItems()
-            "library" -> libraryItems(store, layout, sort)
-            "home" -> homeKnobs()
-            "gallery" -> galleryItems(context, store, layout)
-            "appearance" -> appearanceItems()
-            "advanced" -> advancedItems(store, layout)
-            "reset" -> resetItems(context, store) { confirmReset = true }
-            else -> {
-                item { Section("Look") }
-                item { LookPicker(Settings.look.value) { Looks.apply(it, store) } }
-                item {
-                    Text(
-                        if (Settings.look.value == "Custom") "Custom: your own mix. Pick a look to start over." else Looks.all.first { it.name == Settings.look.value }.blurb,
-                        color = Aether.Dim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-                    )
+    val start = if (open != null) open.preview else inSection.firstNotNullOfOrNull { it.preview }
+    var preview by remember(section, page) { mutableStateOf(start) }
+    val pane = @Composable { modifier: Modifier -> preview?.let { PreviewPane(it, modifier) } }
+    val window = LocalWindowInfo.current.containerSize
+    val wide = window.width > window.height
+    val screenHeight = with(LocalDensity.current) { window.height.toDp() }
+
+    fun LazyListScope.itemsOf(id: String) = when (id) {
+        "playback" -> playbackItems()
+        "controls" -> controlsItems()
+        "look" -> lookItems()
+        "gestures" -> gestureItems()
+        "subtitles" -> subtitleItems()
+        "library" -> libraryItems(sort, store)
+        "home" -> homeKnobs()
+        "gallery" -> galleryItems(context, store, layout)
+        "appearance" -> appearanceItems()
+        "advanced" -> settingsScreenKnobs()
+        else -> resetItems(context, store) { confirmReset = true }
+    }
+
+    CompositionLocalProvider(LocalFilesLayout provides layout, LocalPreviewFocus provides { preview = it }) {
+        Row(Modifier.fillMaxSize()) {
+            if (wide) pane(Modifier.weight(0.7f).fillMaxHeight().padding(start = 16.dp, top = 12.dp, bottom = 12.dp))
+            Box(Modifier.weight(1f)) {
+                CollapsingHeader(
+                    key = section to page,
+                    header = {
+                        ScreenHeader(open?.title ?: "Settings", Icons.Filled.SettingsIcon, onBack = if (open != null) ({ page = null }) else null)
+                    },
+                    pinned = {
+                        ChipRow(sectionNames, section, Modifier.padding(horizontal = 16.dp)) { section = it; page = null }
+                        if (!wide) pane(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp).fillMaxWidth().height((screenHeight * 0.24f).coerceIn(150.dp, 260.dp)))
+                        Spacer(Modifier.height(8.dp))
+                    },
+                ) { top, _ ->
+                    val list = key(section, page) { rememberLazyListState() }
+                    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = top, bottom = 32.dp)) {
+                        if (open != null) {
+                            itemsOf(open.id)
+                            return@LazyColumn
+                        }
+                        if (section == 0) lookSectionTop(store)
+                        if (tiles) categoryTiles(inSection) { page = it }
+                        else inSection.forEach { c ->
+                            item { Section(c.title) }
+                            itemsOf(c.id)
+                        }
+                    }
                 }
-                if (Settings.settingsStyle.value == "Grouped") {
-                    item { Section("Quick") }
-                    item { Choice("Part-watched videos", null, listOf("Ask" to "Ask", "Resume" to "Resume", "Start" to "Start over"), Settings.resumeMode) }
-                    item { Toggle("Hold for faster speed", null, Settings.gestureHold) }
-                    item { Section("All settings") }
-                }
-                pageItems(categories) { page = it }
             }
         }
-    }
-    }
     }
 
     if (confirmReset) {
@@ -138,46 +167,48 @@ fun SettingsScreen(store: Store) {
     }
 }
 
-internal class Category(val id: String, val title: String, val summary: String, val icon: ImageVector)
+private val sectionNames = listOf("Look", "Home", "Files", "Player")
+
+/** One group of settings; [preview] is what the pane shows until a row is touched, null when there is nothing to draw. */
+internal class Category(val id: String, val section: Int, val title: String, val summary: String, val icon: ImageVector, val preview: Preview? = null)
 
 internal val categories = listOf(
-    Category("playback", "Playback", "Engine, decoder, fallbacks, resume, quality", AppIcons.Speed),
-    Category("controls", "Player controls", "Hide delay, skip, hold speed, Player tab sound", AppIcons.PlayCircle),
-    Category("look", "Player look", "Presets, layout, buttons, title, seekbar, menus", AppIcons.Fullscreen),
-    Category("gestures", "Gestures", "Swipes, double-tap, pinch, hold", AppIcons.Touch),
-    Category("subtitles", "Subtitles", "Automatic subtitles and size", AppIcons.Captions),
-    Category("library", "Library", "Start tab, files view, labels, hidden folders", AppIcons.Library),
-    Category("home", "Home", "Continue watching, recent, folders, rails", AppIcons.Home),
-    Category("gallery", "Gallery", "Layout, columns, gaps, names, folders, thumbnails", AppIcons.GridView),
-    Category("appearance", "Appearance", "Colours, fonts, headers, tab bar, sizes", AppIcons.Palette),
-    Category("advanced", "Advanced", "Every knob, with a preview", AppIcons.Tune),
-    Category("reset", "Reset", "Forget learned engines, restore defaults", AppIcons.Reset),
+    Category("appearance", 0, "Appearance", "Colours, fonts, sizes, headers, tab bar", AppIcons.Palette, Preview.Grid),
+    Category("advanced", 0, "Settings screen", "How this screen is laid out", AppIcons.Tune, Preview.Pages),
+    Category("reset", 0, "Reset", "Forget learned engines, restore defaults", AppIcons.Reset),
+    Category("home", 1, "Home", "Continue watching, recent, folders, rails", AppIcons.Home, Preview.Continue),
+    Category("gallery", 2, "Gallery", "Layout, columns, gaps, names, folders, thumbnails", AppIcons.GridView, Preview.Grid),
+    Category("library", 2, "Library", "Sorting, hidden folders, preview", AppIcons.Library, Preview.Grid),
+    Category("look", 3, "Player look", "Presets, layout, buttons, title, seekbar, menus", AppIcons.Fullscreen, Preview.Player),
+    Category("controls", 3, "Player controls", "Hide delay, skip, hold speed, Player tab sound", AppIcons.PlayCircle),
+    Category("gestures", 3, "Gestures", "Swipes, double-tap, pinch, hold", AppIcons.Touch),
+    Category("subtitles", 3, "Subtitles", "Automatic subtitles and size", AppIcons.Captions),
+    Category("playback", 3, "Playback", "Engine, decoder, fallbacks, resume, quality", AppIcons.Speed),
 )
 
-/** The settings pages as a list, 2-column tiles, or the same list under a "Quick" group, as set in "Pages shown as". */
-internal fun LazyListScope.pageItems(list: List<Category>, onOpen: (String) -> Unit) {
-    if (Settings.settingsStyle.value == "Tiles") {
-        items(list.chunked(2)) { pair ->
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { c -> CategoryTile(c, Modifier.weight(1f)) { onOpen(c.id) } }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    } else items(list) { c -> CategoryRow(c) { onOpen(c.id) } }
+private fun LazyListScope.lookSectionTop(store: Store) {
+    item { Section("Look") }
+    item { LookPicker(Settings.look.value) { Looks.apply(it, store) } }
+    item {
+        Text(
+            if (Settings.look.value == "Custom") "Custom: your own mix. Pick a look to start over." else Looks.all.first { it.name == Settings.look.value }.blurb,
+            color = Aether.Dim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+    }
+    if (Settings.settingsStyle.value == "Grouped") {
+        item { Section("Quick") }
+        item { ResumeChoice() }
+        item { Toggle("Hold for faster speed", null, Settings.gestureHold) }
+    }
 }
 
 @Composable
-private fun CategoryRow(category: Category, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(Settings.cornerRadius.value.coerceAtMost(12).dp)).background(Aether.Pill), Alignment.Center) {
-            Icon(category.icon, null, tint = Aether.Sub, modifier = Modifier.size(iconSize(22)))
-        }
-        Spacer(Modifier.width(16.dp))
-        Label(category.title, category.summary, Modifier.weight(1f))
-        Icon(AppIcons.ChevronRight, null, tint = Aether.Dim, modifier = Modifier.size(iconSize(20)))
+private fun ResumeChoice() = Choice("Part-watched videos", null, listOf("Ask" to "Ask", "Resume" to "Resume", "Start" to "Start over"), Settings.resumeMode)
+
+internal fun LazyListScope.categoryTiles(list: List<Category>, onOpen: (String) -> Unit) = items(list.chunked(2)) { pair ->
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        pair.forEach { c -> CategoryTile(c, Modifier.weight(1f)) { onOpen(c.id) } }
+        if (pair.size == 1) Spacer(Modifier.weight(1f))
     }
 }
 
@@ -241,7 +272,7 @@ internal fun LookPicker(active: String, onPick: (Look) -> Unit) {
                     Modifier.width(132.dp).clip(shape).background(Aether.Card).border(1.5.dp, if (on) Aether.Indigo else Color.Transparent, shape)
                         .selectable(on, role = Role.RadioButton) { onPick(look) }.padding(8.dp),
                 ) {
-                    LookMini(look, Modifier.fillMaxWidth().height(118.dp))
+                    LookMini(look, Modifier.fillMaxWidth().height(116.dp))
                     Text(look.name, color = Aether.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
                     Text(look.blurb, color = Aether.Dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -296,7 +327,7 @@ private fun LazyListScope.playbackItems() {
         item { Toggle("Switch when playback stutters", "Steps to a lighter decoder if frames keep dropping", Settings.switchOnStutter) }
         item { Toggle("Remember what works", "Per file and per file type", Settings.rememberEngine) }
         item { Toggle("Cool down when warm", "Uses the lightest decoder if the phone heats up", Settings.thermalBackoff) }
-        item { Choice("Part-watched videos", null, listOf("Ask" to "Ask", "Resume" to "Resume", "Start" to "Start over"), Settings.resumeMode) }
+        item { ResumeChoice() }
         item { Toggle("Rotate to fit the video", null, Settings.autoRotate) }
 
         item { Section("Quality extras (use more battery)") }
@@ -312,40 +343,40 @@ private fun LazyListScope.controlsItems() {
 }
 
 private fun LazyListScope.lookItems() {
-        item { ChoiceRaw("Start from", "Sets everything below; then change anything", PlayerLook.presets.map { it to it }, "", PlayerLook::apply) }
+        item { ChoiceRaw("Start from", "Sets everything below; then change anything", PlayerLook.presets.map { it to it }, "", PlayerLook::apply, Preview.Player) }
 
         item { Section("Layout") }
-        item { Choice("Play button", null, listOf("Left", "Center", "Right", "Middle").map { it to if (it == "Middle") "Centre of picture" else it }, Settings.playerPlayPos) }
-        item { Choice("Title", null, listOf("Top" to "Top", "Bottom" to "Above the line", "None" to "Hidden"), Settings.playerTitlePos) }
-        item { Choice("Speed, subtitles, mute, lock", null, listOf("Bottom" to "Bottom", "Top" to "Top", "Menu" to "In the ⋮ menu"), Settings.playerExtras) }
-        item { Choice("Time", null, listOf("Under" to "Under the line", "Beside" to "Beside it", "Combined" to "1:13 / 2:10", "None" to "Hidden"), Settings.playerTime) }
-        item { Choice("Menus", null, listOf("Card" to "Floating card", "Sheet" to "Bottom sheet", "Side" to "Side panel"), Settings.playerMenuStyle) }
-        item { Toggle("Skip buttons", "Double-tap the sides still skips", Settings.playerSkipButtons) }
-        item { IntSlider("Edge margin", Settings.playerEdge, 4..40) { "$it dp" } }
-        item { IntSlider("Button spacing", Settings.playerGap, 0..32, step = 2) { "$it dp" } }
+        item { Choice("Play button", null, listOf("Left", "Center", "Right", "Middle").map { it to if (it == "Middle") "Centre of picture" else it }, Settings.playerPlayPos, Preview.Player) }
+        item { Choice("Title", null, listOf("Top" to "Top", "Bottom" to "Above the line", "None" to "Hidden"), Settings.playerTitlePos, Preview.Player) }
+        item { Choice("Speed, subtitles, mute, lock", null, listOf("Bottom" to "Bottom", "Top" to "Top", "Menu" to "In the ⋮ menu"), Settings.playerExtras, Preview.Player) }
+        item { Choice("Time", null, listOf("Under" to "Under the line", "Beside" to "Beside it", "Combined" to "1:13 / 2:10", "None" to "Hidden"), Settings.playerTime, Preview.Player) }
+        item { Choice("Menus", null, listOf("Card" to "Floating card", "Sheet" to "Bottom sheet", "Side" to "Side panel"), Settings.playerMenuStyle, Preview.Player) }
+        item { Toggle("Skip buttons", "Double-tap the sides still skips", Settings.playerSkipButtons, Preview.Player) }
+        item { IntSlider("Edge margin", Settings.playerEdge, 4..40, preview = Preview.Player) { "$it dp" } }
+        item { IntSlider("Button spacing", Settings.playerGap, 0..32, step = 2, preview = Preview.Player) { "$it dp" } }
 
         item { Section("Buttons") }
-        item { Choice("Style", null, listOf("Bare", "Solid", "Outline", "Tint").map { it to it }, Settings.playerButtonStyle) }
-        item { Choice("Shape", null, listOf("Circle", "Rounded", "Square").map { it to it }, Settings.playerButtonShape) }
-        item { Choice("Play button style", null, listOf("Pill" to "Accent pill", "Disc" to "Accent disc", "White" to "White disc", "Outline" to "Outlined", "Bare" to "Bare icon", "Match" to "Like the others"), Settings.playerPlayStyle) }
-        item { FloatSlider("Play button size", Settings.playerPlaySize, 0.7f..1.6f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
-        item { FloatSlider("Button size", Settings.controlScale, 0.5f..1.6f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
-        item { FloatSlider("Icon size", Settings.playerIconScale, 0.8f..2.4f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
+        item { Choice("Style", null, listOf("Bare", "Solid", "Outline", "Tint").map { it to it }, Settings.playerButtonStyle, Preview.Player) }
+        item { Choice("Shape", null, listOf("Circle", "Rounded", "Square").map { it to it }, Settings.playerButtonShape, Preview.Player) }
+        item { Choice("Play button style", null, listOf("Pill" to "Accent pill", "Disc" to "Accent disc", "White" to "White disc", "Outline" to "Outlined", "Bare" to "Bare icon", "Match" to "Like the others"), Settings.playerPlayStyle, Preview.Player) }
+        item { FloatSlider("Play button size", Settings.playerPlaySize, 0.7f..1.6f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
+        item { FloatSlider("Button size", Settings.controlScale, 0.5f..1.6f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
+        item { FloatSlider("Icon size", Settings.playerIconScale, 0.8f..2.4f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
 
         item { Section("Title") }
-        item { Choice("Alignment", null, listOf("Left", "Center").map { it to it }, Settings.playerTitleAlign) }
-        item { Toggle("Bold", null, Settings.playerTitleBold) }
-        item { IntSlider("Size", Settings.playerTitleSize, 12..32) { "$it sp" } }
-        item { Choice("Under the title", null, listOf("Left" to "Time left", "Ends" to "Ends at", "Both" to "Both", "None" to "Nothing"), Settings.playerMeta) }
+        item { Choice("Alignment", null, listOf("Left", "Center").map { it to it }, Settings.playerTitleAlign, Preview.Player) }
+        item { Toggle("Bold", null, Settings.playerTitleBold, Preview.Player) }
+        item { IntSlider("Size", Settings.playerTitleSize, 12..32, preview = Preview.Player) { "$it sp" } }
+        item { Choice("Under the title", null, listOf("Left" to "Time left", "Ends" to "Ends at", "Both" to "Both", "None" to "Nothing"), Settings.playerMeta, Preview.Player) }
 
         item { Section("Seekbar and colour") }
-        item { Swatches("Player accent", Settings.playerAccent) }
-        item { Toggle("Accent seekbar", "Off: white", Settings.playerSeekAccent) }
-        item { Choice("Thumb", null, listOf("Circle", "Bar", "None").map { it to it }, Settings.playerThumb) }
-        item { IntSlider("Thickness", Settings.seekThickness, 1..8) { "$it dp" } }
-        item { FloatSlider("Track opacity", Settings.playerTrack, 0f..0.6f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
-        item { Choice("Shading", null, listOf("Both" to "Top and bottom", "Bottom" to "Bottom", "Dim" to "Dim all", "None" to "None"), Settings.playerScrim) }
-        item { FloatSlider("Shading darkness", Settings.playerScrimStrength, 0f..1.6f, step = 0.05f) { "${(it * 100).roundToInt()}%" } }
+        item { Swatches("Player accent", Settings.playerAccent, Preview.Player) }
+        item { Toggle("Accent seekbar", "Off: white", Settings.playerSeekAccent, Preview.Player) }
+        item { Choice("Thumb", null, listOf("Circle", "Bar", "None").map { it to it }, Settings.playerThumb, Preview.Player) }
+        item { IntSlider("Thickness", Settings.seekThickness, 1..8, preview = Preview.Player) { "$it dp" } }
+        item { FloatSlider("Track opacity", Settings.playerTrack, 0f..0.6f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
+        item { Choice("Shading", null, listOf("Both" to "Top and bottom", "Bottom" to "Bottom", "Dim" to "Dim all", "None" to "None"), Settings.playerScrim, Preview.Player) }
+        item { FloatSlider("Shading darkness", Settings.playerScrimStrength, 0f..1.6f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
 }
 
 private fun LazyListScope.gestureItems() {
@@ -364,15 +395,7 @@ private fun LazyListScope.subtitleItems() {
         item { FloatSlider("Subtitle size", Settings.subtitleScale, 0.6f..2f, step = 0.1f) { "${(it * 100).roundToInt()}%" } }
 }
 
-private fun LazyListScope.libraryItems(store: Store, layout: Layout, sort: SortBy) {
-        item { Choice("Open on", null, listOf("HOME" to "Home", "FILES" to "Files", "PLAYER" to "Player"), Settings.startTab) }
-        item {
-            ChoiceRaw(
-                "Files view", null,
-                listOf(Layout.GRID to "Grid", Layout.LIST to "List", Layout.BIG to "Big", Layout.TREE to "Tree"),
-                layout, store::setLayout,
-            )
-        }
+private fun LazyListScope.libraryItems(sort: SortBy, store: Store) {
         item {
             ChoiceRaw(
                 "Sort by", "Tap again to flip the order",
@@ -380,16 +403,11 @@ private fun LazyListScope.libraryItems(store: Store, layout: Layout, sort: SortB
                 sort, store::setSort,
             )
         }
-        item { IntSlider("Thumbnail size", Settings.tileMinWidth, 110..280, step = 10) { "$it dp" } }
-
-        item { Toggle("Show New / Watched labels", null, Settings.showLabels) }
-        item { IntSlider("\"New\" for", Settings.newDays, 1..30) { "$it days" } }
-        item { Toggle("Show resume bars", null, Settings.showResumeBar) }
-        item { Toggle("Dim watched videos", null, Settings.dimWatched) }
         item { Toggle("Show folders I hid", null, Settings.showHidden) }
         item { HiddenScanToggle() }
-        item { Toggle("Tree opens fully expanded", null, Settings.treeExpanded) }
-        item { Toggle("Play preview automatically", "In the ⋮ preview sheet, muted", Settings.previewAutoplay) }
+        item { Toggle("Show storage path", null, Settings.showPathBar) }
+        item { Toggle("Tree opens fully expanded", null, Settings.treeExpanded, Preview.Tree) }
+        item { Toggle("Play preview automatically", "In the long-press sheet, muted", Settings.previewAutoplay) }
 }
 
 private fun LazyListScope.resetItems(context: android.content.Context, store: Store, onResetAll: () -> Unit) {
@@ -404,8 +422,12 @@ private fun LazyListScope.resetItems(context: android.content.Context, store: St
 
 private fun LazyListScope.galleryItems(context: android.content.Context, store: Store, layout: Layout) {
     filesKnobs(store, layout)
+    item { IntSlider("Thumbnail size", Settings.tileMinWidth, 110..280, step = 10, preview = Preview.Grid) { "$it dp" } }
+    item { Section("Video tiles") }
     tileKnobs()
+    item { Section("Folders") }
     folderKnobs()
+    item { Section("Thumbnails") }
     item { IntSlider("Frame from", Settings.thumbFrame, 0..90, step = 5, preview = Preview.Tile) { if (it == 0) "System pick" else "$it% in" } }
     item {
         Action("Rebuild thumbnails", "Clears Aether's thumbnail cache") {
@@ -417,42 +439,15 @@ private fun LazyListScope.galleryItems(context: android.content.Context, store: 
 
 private fun LazyListScope.appearanceItems() {
     lookKnobs()
-    item { Swatches("Play button and highlights", Settings.highlight, Preview.Accent) }
-    item { IntSlider("Seekbar thickness", Settings.seekThickness, 2..8) { "$it dp" } }
-    item { Toggle("Show storage path", null, Settings.showPathBar) }
-    headerKnobs()
-    tabKnobs()
-}
-
-private fun LazyListScope.advancedItems(store: Store, layout: Layout) {
-    item {
-        Text(
-            "Every knob that shapes the screens, with a small live preview. Changing one makes the look Custom (now: ${Settings.look.value}).",
-            color = Aether.Dim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-        )
-    }
-    item { Section("Look") }
-    lookKnobs()
     item { Section("Headers and spacing") }
     headerKnobs()
     item { Section("Tab bar") }
     tabKnobs()
-    item { Section("Home") }
-    homeKnobs()
-    item { Section("Files") }
-    filesKnobs(store, layout)
-    item { Section("Video tiles") }
-    tileKnobs()
-    item { Section("Folders") }
-    folderKnobs()
-    item { Section("Settings screen") }
-    settingsScreenKnobs()
 }
-
 
 @Composable
 internal fun Section(title: String) {
-    SectionLabel(title, Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 6.dp))
+    SectionLabel(title, Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 6.dp))
 }
 
 @Composable
@@ -463,17 +458,25 @@ internal fun Label(title: String, subtitle: String?, modifier: Modifier = Modifi
     }
 }
 
-private fun Preview?.draw(): (@Composable () -> Unit)? = this?.let { kind -> { KnobPreview(kind) } }
+/** Tells the pane to show what a row changes. Call with a row's [Preview]; rows without one leave the pane alone. */
+internal val LocalPreviewFocus = staticCompositionLocalOf<(Preview) -> Unit> { {} }
+
+@Composable
+private fun <T> showing(preview: Preview?, change: (T) -> Unit): (T) -> Unit {
+    val focus = LocalPreviewFocus.current
+    return { value -> preview?.let(focus); change(value) }
+}
 
 @Composable
 internal fun Toggle(title: String, subtitle: String?, setting: Settings.Setting<Boolean>, preview: Preview? = null) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { setting.value = !setting.value }, Alignment.CenterStart) {
-        PreviewRow(
-            title, null, subtitle = subtitle, inline = true, preview = preview.draw(),
+    val set = showing<Boolean>(preview) { setting.value = it }
+    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { set(!setting.value) }, Alignment.CenterStart) {
+        SettingRow(
+            title, null, subtitle = subtitle, inline = true,
             control = {
                 Switch(
                     checked = setting.value,
-                    onCheckedChange = { setting.value = it },
+                    onCheckedChange = set,
                     colors = SwitchDefaults.colors(checkedTrackColor = Aether.Indigo, checkedThumbColor = Aether.Oled),
                 )
             },
@@ -487,11 +490,12 @@ internal fun Choice(title: String, subtitle: String?, options: List<Pair<String,
 
 @Composable
 internal fun <T> ChoiceRaw(title: String, subtitle: String?, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, preview: Preview? = null) {
-    PreviewRow(title, null, subtitle = subtitle, preview = preview.draw(), control = {
+    val pick = showing(preview, onSelect)
+    SettingRow(title, null, subtitle = subtitle, control = {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { (value, label) ->
                 val on = value == selected
-                Box(Modifier.heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { onSelect(value) }, Alignment.Center) {
+                Box(Modifier.heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { pick(value) }, Alignment.Center) {
                     Text(
                         label,
                         color = if (on) Aether.Text else Aether.Sub,
@@ -533,16 +537,18 @@ internal fun FloatSlider(
 
 @Composable
 private fun SliderRow(title: String, valueLabel: String, fraction: Float, preview: Preview?, onChange: (Float) -> Unit) {
-    PreviewRow(title, valueLabel, preview = preview.draw(), control = { SeekBar(fraction = fraction, onSeek = onChange, onSeekEnd = {}, name = title, valueText = valueLabel) })
+    val change = showing(preview, onChange)
+    SettingRow(title, valueLabel, control = { SeekBar(fraction = fraction, onSeek = change, onSeekEnd = {}, name = title, valueText = valueLabel) })
 }
 
 @Composable
 internal fun Swatches(title: String, setting: Settings.Setting<String>, preview: Preview? = null) {
-    PreviewRow(title, setting.value, preview = preview.draw(), control = {
+    val pick = showing<String>(preview) { setting.value = it }
+    SettingRow(title, setting.value, control = {
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             Aether.choices.forEach { (name, color) ->
                 val on = setting.value == name
-                Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { setting.value = name }, Alignment.Center) {
+                Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { pick(name) }, Alignment.Center) {
                     Box(
                         Modifier.size(32.dp).clip(CircleShape).background(color)
                             .border(if (on) 3.dp else 1.dp, if (on) Aether.Text else Aether.Border, CircleShape),
@@ -558,7 +564,7 @@ internal fun fmt(f: Float) = "%.2f".format(java.util.Locale.US, f).trimEnd('0').
 
 @Composable
 internal fun Action(title: String, subtitle: String, color: Color = Aether.Text, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(title, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         Text(subtitle, color = Aether.Dim, fontSize = 12.sp)
     }
@@ -571,7 +577,7 @@ internal fun HiddenScanToggle() {
     val context = LocalContext.current
     val app = context.applicationContext as com.gray.player.App
     Row(
-        Modifier.fillMaxWidth().clickable { toggleHiddenScan(context, app) }.padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable { toggleHiddenScan(context, app) }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Label("Include hidden and .nomedia folders", "Needs All files access; scans the phone's storage", Modifier.weight(1f))

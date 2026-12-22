@@ -5,6 +5,7 @@ import android.os.StatFs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -142,26 +143,31 @@ fun StorageMeter(videos: Int, folders: Int, modifier: Modifier = Modifier) {
 /**
  * A top bar that slides away as the list scrolls down and comes back as soon as you scroll up.
  * It moves only as far as the list really scrolls, so a list that fits the screen keeps its bar.
+ * [pinned] sits under the header and stays when the header slides away.
  * A new [key] (another folder or page) brings the bar back. [content] gets the bar's height to use as top padding, and where the bar's bottom edge is right now (px).
  */
 @Composable
-fun CollapsingHeader(key: Any? = null, header: @Composable () -> Unit, content: @Composable (top: Dp, barBottom: () -> Int) -> Unit) {
+fun CollapsingHeader(key: Any? = null, header: @Composable () -> Unit, pinned: (@Composable () -> Unit)? = null, content: @Composable (top: Dp, barBottom: () -> Int) -> Unit) {
     var height by remember { mutableIntStateOf(0) }
+    var pinnedHeight by remember { mutableIntStateOf(0) }
     var offset by remember(key) { mutableFloatStateOf(0f) }
     val connection = remember(key) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 // Leftover downward pull at the top also reveals the bar, in case the list shrank while it was hidden.
-                offset = (offset + consumed.y + available.y.coerceAtLeast(0f)).coerceIn(-height.toFloat(), 0f)
+                offset = (offset + consumed.y + available.y.coerceAtLeast(0f)).coerceIn(-(height - pinnedHeight).toFloat(), 0f)
                 return Offset.Zero
             }
         }
     }
     Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(connection)) {
         content(with(LocalDensity.current) { height.toDp() }) { (height + offset).toInt() }
-        Box(
+        Column(
             Modifier.fillMaxWidth().onSizeChanged { height = it.height }
                 .graphicsLayer { translationY = offset }.background(Aether.Oled),
-        ) { header() }
+        ) {
+            header()
+            if (pinned != null) Column(Modifier.onSizeChanged { pinnedHeight = it.height }) { pinned() }
+        }
     }
 }

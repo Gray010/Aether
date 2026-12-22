@@ -26,9 +26,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import com.gray.player.player.LookControls
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -66,47 +75,38 @@ import com.gray.player.home.continueSection
 import com.gray.player.home.folderSection
 import com.gray.player.home.recentSection
 
-/** What part of the app a knob changes; its row draws that part, small and live. */
-enum class Preview { Tile, TilePart, TileWatched, Grid, Folder, Nav, Header, Chips, Storage, Accent, Scope, Search, Continue, Recent, Folders, Looks, Pages, Sheet, Display, Tree, Group, Sticky }
+/** What part of the app a knob changes; the preview pane draws that part live. */
+enum class Preview { Tile, TilePart, TileWatched, Grid, Folder, Nav, Header, Chips, Storage, Accent, Scope, Search, Continue, Recent, Folders, Looks, Pages, Sheet, Display, Tree, Group, Sticky, Player }
 
 /** The Files layout, so the grid preview follows the layout the Files tab is using. */
 val LocalFilesLayout = compositionLocalOf { Layout.GRID }
 
-/** A setting row: title and value, the control, and (when there is one) a live preview to the right, or below on narrow screens. */
+/** A setting row: title and value, then the control under it, or beside it when [inline]. */
 @Composable
-fun PreviewRow(title: String, value: String?, control: @Composable () -> Unit, preview: (@Composable () -> Unit)? = null, inline: Boolean = false, subtitle: String? = null) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val narrow = maxWidth < 360.dp
-        val head = @Composable {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Aether.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                if (value != null) Text(value, color = Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                if (inline) control()
+fun SettingRow(title: String, value: String?, control: @Composable () -> Unit, inline: Boolean = false, subtitle: String? = null) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Inline rows keep the subtitle beside the switch, so the switch stays centred on both lines.
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Aether.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                if (subtitle != null) Text(subtitle, color = Aether.Dim, fontSize = 12.sp)
             }
-            if (subtitle != null) Text(subtitle, color = Aether.Dim, fontSize = 12.sp)
+            if (value != null) Text(value, color = Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (inline) control()
         }
-        val main = @Composable {
-            Column {
-                head()
-                if (!inline) control()
-            }
-        }
-        if (preview == null || narrow) {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
-                main()
-                if (preview != null) {
-                    Spacer(Modifier.height(8.dp))
-                    preview()
-                }
-            }
-        } else {
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { main() }
-                Spacer(Modifier.width(14.dp))
-                preview()
-            }
-        }
+        if (!inline) control()
     }
+}
+
+/** The one preview of the Settings screen: only to look at, so it takes no taps and TalkBack skips it. */
+@Composable
+internal fun PreviewPane(kind: Preview, modifier: Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier.clip(shape).background(Aether.Oled).border(1.dp, Aether.BorderHi, shape).clearAndSetSemantics {}
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } },
+        contentAlignment = Alignment.Center,
+    ) { KnobPreview(kind) }
 }
 
 @Composable
@@ -137,7 +137,7 @@ fun KnobPreview(kind: Preview) {
         Preview.Recent -> Mini(360, 240) { HomeSample { recentSection(it) } }
         Preview.Folders -> Mini(360, 240) { HomeSample { folderSection(it) } }
         Preview.Looks -> Mini(360, 240) { LookPicker(Settings.look.value, onPick = {}) }
-        Preview.Pages -> Mini(360, 240) { LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) { pageItems(categories.take(4)) {} } }
+        Preview.Pages -> Mini(360, 240) { LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) { if (Settings.settingsStyle.value == "Tiles") categoryTiles(categories.take(4)) {} else item { PagesSample() } } }
         Preview.Display -> {
             // The screen is already scaled by Display size, so draw the sample at the unscaled density and
             // give only its content the chosen scale: the window stays put and the content visibly grows or shrinks.
@@ -187,28 +187,42 @@ fun KnobPreview(kind: Preview) {
                 )
             }
         }
+        Preview.Player -> Mini(480, 270) {
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF3B4A6B), Color(0xFF8A5A44))))) {
+                LookControls(
+                    title = "Dune Part Two", playing = false, position = { 4_300_000 }, durationMs = 9_960_000, speed = 1f, muted = false, inline = false,
+                    onBack = {}, onFullscreen = {}, onPlayPause = {}, onSkip = {}, onSeek = {}, onSeekEnd = {}, onMute = {}, onLock = {}, onMenu = {}, onBottomHeight = {},
+                )
+            }
+        }
         Preview.Sheet -> Mini(170, 113) {
             Box(Modifier.padding(16.dp).fillMaxSize().clip(RoundedCornerShape(Settings.previewRadius.value.dp)).background(Aether.Card))
         }
     }
 }
 
-/** A fixed 96x64 dp window onto [content] laid out at [width]x[height] dp and shrunk to fit; read-only. */
+/** [content] laid out at [width]x[height] dp, then scaled to fill the pane. */
 @Composable
 private fun Mini(width: Int, height: Int, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
-    val scale = minOf(96f / width, 64f / height)
-    Box(
-        Modifier.size(96.dp, 64.dp).clip(shape).background(Aether.Oled).border(1.dp, Aether.BorderHi, shape).clearAndSetSemantics {},
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.requiredSize(width.dp, height.dp).graphicsLayer { scaleX = scale; scaleY = scale }) { content() }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+        val scale = minOf(maxWidth / width.dp, maxHeight / height.dp, 1.4f)
+        Box(Modifier.requiredSize(width.dp, height.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clipToBounds()) { content() }
     }
 }
 
 @Composable
 private fun Tile(video: Video, progress: Progress?) {
     VideoTile(video, progress, null, onClick = {}, onMore = {}, modifier = Modifier.padding(5.dp), original = Settings.galleryStyle.value == "Masonry")
+}
+
+@Composable
+private fun PagesSample() = Column {
+    if (Settings.settingsStyle.value == "Grouped") {
+        Section("Quick")
+        Toggle("Hold for faster speed", null, Settings.gestureHold)
+    }
+    Section("Appearance")
+    Swatches("Accent", Settings.accent)
 }
 
 @Composable
@@ -253,15 +267,22 @@ private fun HomeSample(sections: androidx.compose.foundation.lazy.LazyListScope.
 
 private val now = System.currentTimeMillis()
 
-private fun sample(id: Long, name: String, width: Int, height: Int, ageDays: Int, folder: String = "Movies") = Video(
-    id, Uri.parse("content://aether/sample/$id"), name, folder, folder, "Internal/$folder", 9_960_000L, 18_400_000_000L,
-    width, height, now - ageDays * 86_400_000L,
-)
+/** The newest videos on the phone, so the previews show real pictures; empty until the library has loaded. */
+internal var previewVideos by mutableStateOf<List<Video>>(emptyList())
 
-private val SampleNew = sample(1, "Dune Part Two", 3840, 1608, 0)
-private val SampleOld = sample(2, "Interstellar", 1920, 1080, 30)
-private val Samples = listOf(SampleNew, sample(3, "Screen recording", 1080, 1920, 0, "Camera"), SampleOld, sample(4, "Perfect Days", 1440, 1080, 20, "Camera"))
-private val SampleFolder = Folder("movies", "Movies", "Movies", Samples)
-private val SampleFolder2 = Folder("anime", "Frieren", "Anime/Frieren", Samples.take(2))
+/** A made-up video with the look of the phone's own video number [id], when there is one. */
+private fun sample(id: Long, name: String, width: Int, height: Int, ageDays: Int, folder: String = "Movies"): Video {
+    val real = previewVideos.getOrNull(id.toInt() - 1)
+    return Video(
+        id, real?.uri ?: Uri.parse("content://aether/sample/$id"), real?.name ?: name, folder, folder, "Internal/$folder", 9_960_000L, 18_400_000_000L,
+        real?.width ?: width, real?.height ?: height, now - ageDays * 86_400_000L,
+    )
+}
+
+private val SampleNew get() = sample(1, "Dune Part Two", 3840, 1608, 0)
+private val SampleOld get() = sample(2, "Interstellar", 1920, 1080, 30)
+private val Samples get() = listOf(SampleNew, sample(3, "Screen recording", 1080, 1920, 0, "Camera"), SampleOld, sample(4, "Perfect Days", 1440, 1080, 20, "Camera"))
+private val SampleFolder get() = Folder("movies", "Movies", "Movies", Samples)
+private val SampleFolder2 get() = Folder("anime", "Frieren", "Anime/Frieren", Samples.take(2))
 private val SamplePart = Progress(4_300_000, 9_960_000)
 private val SampleDone = Progress(9_900_000, 9_960_000)

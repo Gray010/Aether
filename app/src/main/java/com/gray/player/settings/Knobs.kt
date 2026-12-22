@@ -12,7 +12,8 @@ private fun pct(f: Float) = "${(f * 100).roundToInt()}%"
 
 internal fun LazyListScope.lookKnobs() {
     item { Swatches("Accent", Settings.accent, Preview.Accent) }
-    item { Toggle("Accent from video", "The resume card, long-press sheet and player use each video's own colour", Settings.accentFromVideo) }
+    item { Toggle("Accent from video", "The resume card, long-press sheet and player use each video's own colour", Settings.accentFromVideo, Preview.Continue) }
+    item { Swatches("Play button and highlights", Settings.highlight, Preview.Accent) }
     item { Choice("Background", null, listOf("OLED" to "OLED black", "Dark" to "Dark grey"), Settings.background, Preview.Accent) }
     item { Choice("Title font", null, opts("Slab", "Roboto", "Condensed"), Settings.titleFont, Preview.Header) }
     item { IntSlider("Title size", Settings.titleSize, 18..40, preview = Preview.Header) { "$it sp" } }
@@ -39,6 +40,7 @@ internal fun LazyListScope.tabKnobs() {
 }
 
 internal fun LazyListScope.homeKnobs() {
+    item { Choice("Open on", null, listOf("HOME" to "Home", "FILES" to "Files", "PLAYER" to "Player"), Settings.startTab) }
     item { Toggle("Storage meter", "Videos, folders and used space", Settings.showStoragePill, Preview.Storage) }
     item { Choice("Storage meter style", null, opts("Bar", "Text"), Settings.storageStyle, Preview.Storage) }
     item { Choice("Continue watching", null, opts("Hero", "Rail", "List", "Dock", "Off"), Settings.homeContinue, Preview.Continue) }
@@ -124,5 +126,5 @@ internal fun LazyListScope.folderKnobs() {
 
 internal fun LazyListScope.settingsScreenKnobs() {
     item { Choice("Looks shown as", null, opts("Cards", "Segmented", "Posters"), Settings.settingsPresets, Preview.Looks) }
-    item { Choice("Pages shown as", null, opts("List", "Tiles", "Grouped"), Settings.settingsStyle, Preview.Pages) }
+    item { Choice("Pages shown as", "Tiles open one group at a time; Grouped adds Quick settings on top", opts("List", "Tiles", "Grouped"), Settings.settingsStyle, Preview.Pages) }
 }

@@ -30,8 +30,8 @@ All of these except the middle double-tap can be turned off in Settings.
 
 - Home shows the video to resume, your folders ("Spaces") and recently added videos.
 - Files lists folders, all videos, favorites and SMB shares as a grid, list, large thumbnails or a tree, with search and sorting.
-- Long-press a video for a silent preview. Select several to favorite, share or delete them.
-- Looks are ready-made designs for the whole app. Advanced settings has the individual options behind them.
+- Long-press a video for a silent preview, and swipe up for its details and actions. Select several to favorite, share or delete them.
+- Looks are ready-made designs for the whole app. Settings has the individual options behind them in four sections, with a live preview.
 
 ## Limits
 
