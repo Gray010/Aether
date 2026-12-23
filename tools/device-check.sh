@@ -44,5 +44,5 @@ done
 if adb logcat -d -s mpv | grep "Refused option"; then echo "This libmpv no longer knows these options"; exit 1; fi
 
 median=$(printf '%s\n' "${times[@]}" | sort -n | sed -n 3p)
-echo "Cold starts: ${times[*]} ms, median $median ms (limit $limit)" | tee -a "$out/startup.txt" "${GITHUB_STEP_SUMMARY:-/dev/null}"
+echo "::notice title=Cold start::${times[*]} ms, median $median ms (limit $limit)"
 [ "$median" -le "$limit" ]

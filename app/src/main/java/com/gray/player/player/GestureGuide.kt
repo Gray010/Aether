@@ -41,7 +41,7 @@ internal fun GestureGuide(onDone: () -> Unit) {
             .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Your hands on the picture", color = Color.White, fontSize = AetherText.Headline, fontFamily = titleFont, fontWeight = FontWeight.Bold)
+        Text("Gestures", color = Color.White, fontSize = AetherText.Headline, fontFamily = titleFont, fontWeight = FontWeight.Bold)
         gestures.forEach { (what, does) ->
             Row(Modifier.widthIn(max = 480.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(what, color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))

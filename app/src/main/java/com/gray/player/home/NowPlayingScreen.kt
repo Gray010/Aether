@@ -175,22 +175,22 @@ private fun About(video: Video) {
     val context = LocalContext.current
     var details by remember { mutableStateOf(false) }
     if (details) DetailsSheet(video) { details = false }
-    Column(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
-        Row {
-            Text(video.name, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            // Easy to touch, with the icon itself on the right edge.
-            Box(Modifier.size(TouchSize).clickable(role = Role.Button) { details = true }, Alignment.TopEnd) {
-                Icon(AppIcons.InfoLine, "Video details", tint = Aether.Sub, modifier = Modifier.size(iconSize(20)))
-            }
+    Row(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(video.name, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(
+                    if (video.width > 0) "${video.width} × ${video.height}" else null,
+                    formatDuration(video.durationMs).takeIf { video.durationMs > 0 },
+                    Formatter.formatShortFileSize(context, video.size),
+                ).joinToString(" • "),
+                color = Aether.Sub, fontSize = AetherText.Body,
+            )
         }
-        Text(
-            listOfNotNull(
-                if (video.width > 0) "${video.width} × ${video.height}" else null,
-                formatDuration(video.durationMs).takeIf { video.durationMs > 0 },
-                Formatter.formatShortFileSize(context, video.size),
-            ).joinToString(" • "),
-            color = Aether.Sub, fontSize = AetherText.Body,
-        )
+        // Easy to touch, with the icon itself on the right edge.
+        Box(Modifier.size(TouchSize).clickable(role = Role.Button) { details = true }, Alignment.TopEnd) {
+            Icon(AppIcons.InfoLine, "Video details", tint = Aether.Sub, modifier = Modifier.size(iconSize(20)))
+        }
     }
 }
 

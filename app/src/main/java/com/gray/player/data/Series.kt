@@ -3,6 +3,9 @@ package com.gray.player.data
 /** Which episode of which show a file is, read from its name. */
 data class Episode(val show: String, val season: Int, val number: Int)
 
+/** What lists show: the number comes first for an episode, because the end of a long name is cut off. */
+val Video.title: String get() = episode?.let { "S${it.season} E${it.number} · ${it.show}" } ?: name.substringBeforeLast('.')
+
 internal const val SERIES = "series:"
 
 // S01E02, s1.e2, or 1x02; not the 20x10 inside 1920x1080.

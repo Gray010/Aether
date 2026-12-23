@@ -94,7 +94,11 @@ class PlaybackService : Service() {
             BACK, FORWARD -> { c.skip(intent.action == FORWARD); return START_NOT_STICKY }
             TOGGLE -> { c.engine?.let { if (it.state.value.playing) c.pause() else it.play() }; return START_NOT_STICKY }
         }
-        startForeground(1, notification(c), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        // Android refuses this once Aether has been out of sight for too long; then the video pauses, as with the setting off.
+        if (runCatching { startForeground(1, notification(c), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) }.isFailure) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         scope.coroutineContext.cancelChildren()
         scope.launch {
             // Auto may change the engine while nobody is looking.

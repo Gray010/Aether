@@ -58,6 +58,7 @@ import com.gray.player.TouchSize
 import com.gray.player.data.Folder
 import com.gray.player.data.Progress
 import com.gray.player.data.Video
+import com.gray.player.data.title
 import com.gray.player.iconSize
 
 val TileShape get() = RoundedCornerShape(Settings.cornerRadius.value.dp)
@@ -202,7 +203,7 @@ fun VideoTile(
     val context = LocalContext.current
     val cards = Settings.galleryStyle.value == "Cards"
     val labels = Settings.labels.value
-    val title = video.name.substringBeforeLast('.')
+    val title = video.title
     val inset = if (cards) Settings.cardPadding.value.dp else 2.dp
     Column(
         modifier.clip(TileShape).then(if (cards) Modifier.background(Aether.Card) else Modifier)
@@ -270,7 +271,7 @@ fun VideoRow(
         Thumbnail(video, progress, Modifier.width(Settings.listThumbWidth.value.dp), radius = minOf(Settings.cornerRadius.value, 10).dp, selected = selected, detailsShown = Settings.tileDetails.value != "None")
         Spacer(Modifier.width(12.dp))
         TitleAndMeta(
-            video.name.substringBeforeLast('.'),
+            video.title,
             videoMeta(video, progress, Formatter.formatShortFileSize(context, video.size)),
             Modifier.weight(1f),
             maxLines = Settings.titleLines.value,

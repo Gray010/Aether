@@ -370,7 +370,7 @@ private fun PlayerContent(
         Readout({ overlay }, { overlayAt }, topInset.padding(horizontal = 12.dp).padding(top = if (controls) 64.dp else 12.dp))
         notice?.let { Pill(it, Modifier.align(Alignment.TopCenter).then(topInset).padding(top = 112.dp)) }
 
-        AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(controls && !guide, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 if (!locked) LookScrim()
                 Box(Modifier.fillMaxSize().then(if (inline) Modifier else Modifier.safeDrawingPadding())) {

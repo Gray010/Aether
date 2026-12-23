@@ -87,6 +87,7 @@ import com.gray.player.data.Store
 import com.gray.player.data.UpdateState
 import com.gray.player.data.Updater
 import com.gray.player.data.Video
+import com.gray.player.data.title
 import com.gray.player.data.VideoRepository
 import com.gray.player.iconSize
 import com.gray.player.isWide
@@ -411,7 +412,7 @@ internal fun Hero(video: Video, p: Progress, onResume: () -> Unit, onStart: () -
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text("Continue \u00B7 ${video.folderName}", color = Color.White.copy(alpha = 0.8f), fontSize = Settings.metaSize.value.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                video.name.substringBeforeLast('.'), color = Color.White, fontSize = Settings.heroTitleSize.value.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold,
+                video.title, color = Color.White, fontSize = Settings.heroTitleSize.value.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(listOfNotNull(leftText(p), video.quality).joinToString(" \u00B7 "), color = Color.White.copy(alpha = 0.85f), fontSize = Settings.metaSize.value.sp)
@@ -453,7 +454,7 @@ internal fun Dock(video: Video, p: Progress, onResume: () -> Unit, modifier: Mod
         Thumbnail(video, null, Modifier.width(64.dp), radius = 8.dp, ratio = 1.6f)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text("Continue \u00B7 ${leftText(p)}", color = Aether.Sub, fontSize = Settings.metaSize.value.sp, maxLines = 1)
-            Text(video.name.substringBeforeLast('.'), color = Aether.Text, fontSize = Settings.nameSize.value.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(video.title, color = Aether.Text, fontSize = Settings.nameSize.value.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(Aether.Hover)) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(p.fraction).background(accent))
             }
@@ -475,7 +476,7 @@ internal fun ResumeRow(video: Video, p: Progress?, onOpen: (Video) -> Unit, onMe
         Thumbnail(video, null, Modifier.width(Settings.listThumbWidth.value.dp), radius = minOf(Settings.cornerRadius.value, 10).dp, ratio = 1.6f)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(video.name.substringBeforeLast('.'), color = Aether.Text, fontSize = Settings.nameSize.value.sp, fontWeight = FontWeight.Medium, maxLines = Settings.titleLines.value, overflow = TextOverflow.Ellipsis)
+            Text(video.title, color = Aether.Text, fontSize = Settings.nameSize.value.sp, fontWeight = FontWeight.Medium, maxLines = Settings.titleLines.value, overflow = TextOverflow.Ellipsis)
             if (p != null) {
                 Text("${leftText(p)} \u00B7 ${video.folderName}", color = Aether.Dim, fontSize = Settings.metaSize.value.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(Aether.Hover)) {

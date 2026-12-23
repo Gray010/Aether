@@ -243,7 +243,10 @@ fun BrowseScreen(
                     .border(1.dp, Aether.Border, Corners.Medium).padding(horizontal = 12.dp, vertical = 8.dp),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (ready != null && scope != Scope.NETWORK) PillText("${if (showFolders) folders.size else shown.size} items")
+                if (ready != null && scope != Scope.NETWORK) {
+                    val count = if (showFolders) folders.size else shown.size
+                    PillText("$count ${if (count == 1) "item" else "items"}")
+                }
                 if (!floating) {
                     Spacer(Modifier.weight(1f))
                     LayoutStrip(layout) { Settings.look.value = "Custom"; store.setLayout(it) }
