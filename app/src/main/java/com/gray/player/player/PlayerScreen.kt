@@ -11,6 +11,7 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -158,6 +159,7 @@ private fun PlayerContent(
     var locked by remember { mutableStateOf(false) }
     var controlsHeight by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf<String?>(null) }
+    BackHandler(menu != null) { menu = null }
     val pickSubtitle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(controller::addSubtitle) }
     // Gesture readouts sit at the top, on the side where the gesture happens.
     fun show(text: String, at: Alignment = Alignment.TopCenter) { overlay = text; overlayAt = at }

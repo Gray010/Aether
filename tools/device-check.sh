@@ -23,6 +23,15 @@ for m in re.finditer(r'<node [^>]*>', open(sys.argv[1], encoding='utf-8', errors
 P
 }
 sees() { for _ in 1 2 3 4 5; do dump; [ -n "$(find_ui "$1")" ] && return 0; sleep 1; done; return 1; }
+# In the player's menu, which lies on the right and scrolls when the screen is low.
+in_menu() {
+  for _ in 1 2 3; do
+    dump; [ -n "$(find_ui "$1")" ] && break
+    set -- "$1" $(adb shell dumpsys window displays | grep -m1 -o 'cur=[0-9]*x[0-9]*' | tr -c '0-9' ' ')
+    adb shell input swipe $(($2 * 80 / 100)) $(($3 * 80 / 100)) $(($2 * 80 / 100)) $(($3 * 35 / 100)) 400; sleep 1
+  done
+  tap "$1"
+}
 expect() { if sees "$2"; then echo "ok: $1"; else bad "$1" "Didn't find \"$2\" on the screen"; fi; }
 tap() { if sees "$1"; then adb shell input tap $(find_ui "$1"); sleep 1; else bad "tap $1" "Didn't find \"$1\" on the screen"; fi; }
 hold() { if sees "$1"; then p=$(find_ui "$1"); adb shell input swipe $p $p 900; sleep 1; else bad "hold $1" "Didn't find \"$1\" on the screen"; fi; }
@@ -83,16 +92,16 @@ tap Files; tap Series; tap "The Show"; expect "seasons" "Season 1"; shot series
 tap "S1 E1"; sleep 2; expect "gesture guide" "Got it"; shot guide; tap "Got it"; sleep 2
 pause_shown() { adb shell input keyevent MEDIA_PAUSE; sleep 1; dump; [ -n "$(find_ui More)" ] || { adb shell input tap 400 400; sleep 1; }; }
 pause_shown; shot player
-tap More; tap Sound; expect "sound tracks" "Commentary"; tap Commentary
-tap More; tap Sound; tap "200%"; tap "0.1 s later"; sleep 3
-expect "sound sync" "0.1 s later"; shot sync
+tap More; in_menu Sound; expect "sound tracks" "Commentary"; tap Commentary
+tap More; in_menu Sound; in_menu "200%"; in_menu "0.1 s later"; sleep 3
+expect "sound sync" "Sound sync: 0.1 s later"; shot sync
 adb shell input keyevent BACK; sleep 1
 s=$(state); case "$s" in *PLAYING*|3) bad "sync" "a paused video started playing";; esac
 fresh; tap Files; tap Series; tap "The Show"; tap "S1 E2"; sleep 3; pause_shown
-tap More; tap Subtitles; expect "online subtitles" "Find online"; shot subtitles
+tap More; in_menu Subtitles; expect "online subtitles" "Find online"; shot subtitles
 
 # --- Background play
-fresh; tap Files; tap Series; tap "The Show"; tap "S1 E1"; sleep 3; pause_shown; tap More; tap "Play in the background"
+fresh; tap Files; tap Series; tap "The Show"; tap "S1 E1"; sleep 3; pause_shown; tap More; in_menu "Play in the background"
 adb shell input keyevent BACK; adb shell input keyevent BACK; sleep 1
 fresh; tap Files; tap Series; tap "The Show"; tap "S1 E1"; sleep 5
 adb shell input keyevent HOME; sleep 4

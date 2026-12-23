@@ -148,7 +148,10 @@ internal fun SubtitleKeyDialog(app: App, onDismiss: () -> Unit, onSaved: () -> U
                 TextButton(onClick = { open.openUri("https://www.opensubtitles.com/consumers") }) { Text("Open the website") }
             }
         },
-        confirmButton = { TextButton(onClick = { app.subtitles.apiKey = key; onSaved() }) { Text(if (key.isBlank()) "Remove key" else "Save") } },
+        confirmButton = { 
+            val removes = key.isBlank() && app.subtitles.apiKey.isNotEmpty()
+            TextButton(enabled = removes || key.isNotBlank(), onClick = { app.subtitles.apiKey = key.trim(); onSaved() }) { Text(if (removes) "Remove key" else "Save") }
+         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         containerColor = Aether.Card,
     )
