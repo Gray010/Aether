@@ -102,14 +102,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as App
+        // Before the UI, so the library is read while the first frame is being built.
+        if (hasAccess()) app.repository.start()
         setContent {
             AppTheme {
                 var granted by remember { mutableStateOf(hasAccess()) }
                 val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                     granted = hasAccess()
+                    if (granted) app.repository.start()
                 }
                 if (granted) {
-                    LaunchedEffect(Unit) { app.repository.start() }
                     AetherApp(app, controller)
                 } else {
                     LaunchedEffect(Unit) { request.launch(videoPermissions) }
@@ -141,7 +143,8 @@ private fun AetherApp(app: App, controller: PlaybackController) {
         }
     }
     var folderId by rememberSaveable { mutableStateOf<String?>(null) }
-    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    // Not saveable: a restored activity has a new controller with nothing loaded, and full screen would wait for it forever.
+    var fullscreen by remember { mutableStateOf(false) }
     var filesRequest by remember { mutableStateOf<FilesRequest?>(null) }
     val showAllVideos = { search: Boolean -> folderId = null; filesRequest = FilesRequest(search); goTo(Tab.FILES) }
     val openFolder = { id: String -> folderId = id; goTo(Tab.FILES) }
