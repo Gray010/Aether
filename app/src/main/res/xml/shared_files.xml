@@ -1,0 +1,5 @@
+<!-- What can be handed to other apps, one file at a time: hidden videos to share, and a downloaded update to install. -->
+<paths>
+    <external-path name="storage" path="." />
+    <cache-path name="updates" path="updates/" />
+</paths>

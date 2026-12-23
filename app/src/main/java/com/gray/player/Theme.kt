@@ -1,13 +1,6 @@
 package com.gray.player
 
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -16,15 +9,21 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /**
  * Aether palette, from Gray's design: OLED black, indigo accent, cyan for "live" things.
@@ -49,20 +48,42 @@ object Aether {
     val Emerald = Color(0xFF34D399)
     val Amber = Color(0xFFFBBF24)
     val Oled: Color get() = if (dark) Color(0xFF17171B) else Color(0xFF09090B)
-    val Card: Color get() = if (dark) Color(0xFF202027) else Color(0xFF131318)
-    val Pill: Color get() = if (dark) Color(0xFF2A2A33) else Color(0xFF1D1D25)
-    val Hover: Color get() = if (dark) Color(0xFF34343E) else Color(0xFF24242E)
+    val Card: Color get() = if (dark) Color(0xFF26262E) else Color(0xFF1B1B22)
+    val Pill: Color get() = if (dark) Color(0xFF31313B) else Color(0xFF26262F)
+    val Hover: Color get() = if (dark) Color(0xFF3B3B47) else Color(0xFF30303B)
     val Text = Color(0xFFE7E7EA) // a touch off pure white: less glare on OLED black
     val Sub = Color(0xFFA1A1AA)
-    val Dim = Color(0xFF8B8B94) // 5:1 on black, readable for small meta text
-    val Border: Color get() = if (Settings.showBorders.value) Color.White.copy(alpha = 0.09f) else Color.Transparent
+    val Dim = Color(0xFF9494A0) // 5:1 even on a card, readable for small meta text
+    val Border: Color get() = if (Settings.showBorders.value) Color.White.copy(alpha = 0.12f) else Color.Transparent
     val BorderHi = Color.White.copy(alpha = 0.16f)
-    val Danger = Color(0xFFF87171)
+    /** Delete and the like: red, unless red is what every other button already looks like. */
+    val Danger: Color get() = if (Settings.accent.value == "Red") Color(0xFFFF9F43) else Color(0xFFF87171)
 
-    /** Folder colours stay fixed (not tied to the accent), picked by name so a folder keeps its colour. */
-    private val folderColors = listOf(Color(0xFFFBBF24), Color(0xFF34D399), Color(0xFF818CF8), Color(0xFF22D3EE))
-    fun folderColor(key: String) = folderColors[Math.floorMod(key.hashCode(), folderColors.size)]
+    /** A folder in the accent colour has something new in it. */
+    fun folderTint(new: Boolean): Color = if (new) Indigo else Sub
 }
+
+/** The only corner sizes besides the ones set in Settings; fully round is CircleShape. */
+object Corners {
+    val Small = RoundedCornerShape(8.dp)
+    val Medium = RoundedCornerShape(12.dp)
+    val Large = RoundedCornerShape(20.dp)
+}
+
+/** The least a finger needs: 48 dp on the real screen, also when "Display size" makes everything smaller. */
+val TouchSize: Dp get() = (48 / Settings.uiScale.value.coerceAtMost(1f)).dp
+
+/** The app's window in its own dp, so also right in split screen. */
+@Composable
+fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+
+/** Landscape phones, unfolded ones and tablets: tabs at the side, and things next to each other instead of below. */
+@Composable
+fun isWide(): Boolean = windowWidth() >= 600.dp
+
+/** [base] columns on a phone held upright, and as many more as a wider window has room for. */
+@Composable
+fun columnsFor(base: Int): Int = base * (windowWidth() / 420.dp).roundToInt().coerceAtLeast(1)
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
@@ -128,7 +149,7 @@ fun PillText(text: String, modifier: Modifier = Modifier, color: Color = Aether.
     Text(
         text,
         color = color,
-        fontSize = 12.sp,
+        fontSize = AetherText.Caption,
         fontWeight = FontWeight.Medium,
         modifier = modifier,
     )
@@ -137,10 +158,10 @@ fun PillText(text: String, modifier: Modifier = Modifier, color: Color = Aether.
 /** Icon size scaled by the "Icon size" setting. */
 fun iconSize(base: Int): Dp = (base * Settings.iconScale.value).dp
 
-/** The four text sizes of the player screens; nothing smaller than 12sp. */
+/** The text sizes of everything that has no size of its own in Settings; nothing smaller than 12sp. */
 object AetherText {
-    val Title = 18.sp
+    val Headline = 20.sp
+    val Title = 16.sp
     val Body = 14.sp
-    val Label = 12.sp
     val Caption = 12.sp
 }

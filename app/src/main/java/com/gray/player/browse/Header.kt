@@ -5,75 +5,78 @@ import android.os.StatFs
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.offset
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import com.gray.player.titleFont
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gray.player.Aether
+import com.gray.player.AetherText
 import com.gray.player.Settings
+import com.gray.player.TouchSize
 import com.gray.player.iconSize
+import com.gray.player.titleFont
+import com.gray.player.windowWidth
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** Screen header: the title (with a back arrow inside folders) and optional actions. */
 @Composable
@@ -86,11 +89,11 @@ fun ScreenHeader(
 ) {
     val compact = Settings.homeHeader.value == "Compact"
     Row(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = Settings.headerTop.value.dp, bottom = Settings.headerBottom.value.dp),
+        modifier.fillMaxWidth().padding(start = pageMargin(), end = 8.dp, top = Settings.headerTop.value.dp, bottom = Settings.headerBottom.value.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(maxOf(iconSize(32), 48.dp))) {
+            IconButton(onClick = onBack, modifier = Modifier.size(maxOf(iconSize(32), TouchSize))) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Aether.Text, modifier = Modifier.size(iconSize(24)))
             }
             Spacer(Modifier.width(8.dp))
@@ -105,13 +108,16 @@ fun ScreenHeader(
     }
 }
 
+/** The space left and right of everything: "Side margin", but never so little that text touches the edge. */
+fun pageMargin(): Dp = Settings.sideMargin.value.coerceAtLeast(8).dp
+
 /** A pill-shaped choice: drawn [Settings.chipHeight] tall, with a 48 dp tap area. */
 @Composable
 fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, fill: Boolean = false) {
     val height = Settings.chipHeight.value.dp
-    val shape = RoundedCornerShape(50)
+    val shape = CircleShape
     Box(
-        modifier.heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        modifier.heightIn(min = TouchSize).selectable(selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -119,14 +125,20 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifi
                 .border(1.dp, if (selected) Aether.Text else Aether.BorderHi, shape).padding(horizontal = if (fill) 4.dp else 14.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = if (selected) Aether.Oled else Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(label, color = if (selected) Aether.Oled else Aether.Sub, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
 
-/** Chips of equal width that fill the row together. */
+/** Chips of equal width that fill the row together; when there are too many for that, they scroll sideways. */
 @Composable
 internal fun ChipRow(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    if (labels.size > 4 && windowWidth() < 480.dp) {
+        Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            labels.forEachIndexed { i, label -> Chip(label, i == selected, onClick = { onSelect(i) }) }
+        }
+        return
+    }
     Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, label -> Chip(label, i == selected, onClick = { onSelect(i) }, Modifier.weight(1f), fill = true) }
     }
@@ -148,7 +160,7 @@ fun StorageMeter(videos: Int, folders: Int, modifier: Modifier = Modifier) {
         if (usage == null) return@Row
         val (used, total) = usage
         if (Settings.storageStyle.value == "Bar") {
-            Box(Modifier.padding(horizontal = 10.dp).weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Aether.Pill)) {
+            Box(Modifier.padding(horizontal = 10.dp).weight(1f).height(4.dp).clip(CircleShape).background(Aether.Pill)) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth((used / total).toFloat().coerceIn(0f, 1f)).background(Aether.Sub))
             }
         } else Spacer(Modifier.weight(1f))

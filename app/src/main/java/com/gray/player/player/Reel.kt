@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import android.view.TextureView
+import com.gray.player.data.Video
 import kotlin.math.abs
 
 /** Drags faster than this many video ms per real ms stay with the engine, which jumps between keyframes. */

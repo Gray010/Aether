@@ -1,58 +1,48 @@
 package com.gray.player.player
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.provider.Settings as SystemSettings
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -67,48 +57,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
-import java.util.Locale
-import androidx.compose.ui.keepScreenOn
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gray.player.Aether
 import com.gray.player.AetherText
 import com.gray.player.Settings
-import com.gray.player.videoAccent
 import com.gray.player.browse.AppIcons
-import com.gray.player.browse.SeekBar
 import com.gray.player.browse.formatDuration
-import kotlinx.coroutines.delay
+import com.gray.player.videoAccent
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val skipMs get() = Settings.skipSeconds.value * 1000L
 private val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
@@ -163,6 +143,11 @@ private fun PlayerContent(
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val state by engine.state.collectAsStateWithLifecycle()
 
+    val accessibility = remember { context.getSystemService(AccessibilityManager::class.java) }
+    var findSubtitles by remember { mutableStateOf(false) }
+    val guide = !inline && !Settings.gesturesSeen.value
+    LaunchedEffect(engine, guide) { if (guide) engine.pause() }
+
     var controls by remember { mutableStateOf(true) }
     var position by remember { mutableLongStateOf(engine.positionMs) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -188,7 +173,8 @@ private fun PlayerContent(
         }
     }
     LaunchedEffect(controls, state.playing, scrubbing, menu) {
-        if (controls && state.playing && !scrubbing && menu == null) {
+        // With TalkBack, finding a button takes longer than any delay.
+        if (controls && state.playing && !scrubbing && menu == null && !accessibility.isTouchExplorationEnabled) {
             delay((Settings.controlsHideSeconds.value * 1000).toLong())
             controls = false
         }
@@ -203,7 +189,18 @@ private fun PlayerContent(
     // 4K files on the phone keep the frames before a drag in memory; see Reel. Over the network a second reader would starve the first.
     var reel by remember(engine) { mutableStateOf<Reel?>(null) }
     val uri = controller.uri
-    val reelOn = uri != null && (uri.scheme == "content" || uri.scheme == "file") && isHeavy(state.videoWidth, state.videoHeight)
+    val reelOn = uri != null && (uri.scheme == "content" || uri.scheme == "file") && isHeavy(state.videoWidth, state.videoHeight) &&
+        !remember { context.getSystemService(ActivityManager::class.java).isLowRamDevice }
+    // The frames are only a convenience: when the phone needs the memory, they go at once.
+    DisposableEffect(context) {
+        val callbacks = object : ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) { reel?.release() }
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+            @Deprecated("Deprecated in Java") override fun onLowMemory() { reel?.release() }
+        }
+        context.registerComponentCallbacks(callbacks)
+        onDispose { context.unregisterComponentCallbacks(callbacks) }
+    }
     fun drag(ms: Long) { reel?.drag(ms) ?: engine.seekTo(ms, exact = false) }
     fun drop(ms: Long) { reel?.drop(ms) ?: engine.seekTo(ms) }
     // Leaving mid-drag must end the drag, or the video stays held.
@@ -255,6 +252,10 @@ private fun PlayerContent(
         Box(
             Modifier
                 .fillMaxSize()
+                .semantics {
+                    contentDescription = "Video"
+                    onClick("Show the controls") { controls = true; true }
+                }
                 .pointerInput(engine) {
                     detectTapGestures(
                         onTap = { controls = !controls },
@@ -364,19 +365,7 @@ private fun PlayerContent(
         // Subtitles ride just above the controls block (measured) while it shows, else sit low.
         val safeBottom = if (inline) 0.dp else WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
         val controlsDp = with(LocalDensity.current) { controlsHeight.toDp() }
-        state.cue?.let { text ->
-            Text(
-                text, color = Color.White, textAlign = TextAlign.Center,
-                style = TextStyle(
-                    fontSize = (18 * Settings.subtitleScale.value).sp, fontWeight = FontWeight.Medium,
-                    shadow = Shadow(Color.Black, Offset(0f, 2f), 6f),
-                ),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(
-                    start = 24.dp, end = 24.dp,
-                    bottom = safeBottom + if (controls && !locked && controlsHeight > 0) controlsDp + 8.dp else 28.dp,
-                ),
-            )
-        }
+        state.cue?.let { CueText(it, maxHeight, safeBottom, if (controls && !locked && controlsHeight > 0) controlsDp + 8.dp else 0.dp) }
         val topInset = if (inline) Modifier else Modifier.safeDrawingPadding()
         Readout({ overlay }, { overlayAt }, topInset.padding(horizontal = 12.dp).padding(top = if (controls) 64.dp else 12.dp))
         notice?.let { Pill(it, Modifier.align(Alignment.TopCenter).then(topInset).padding(top = 112.dp)) }
@@ -391,6 +380,8 @@ private fun PlayerContent(
                             Spacer(Modifier.height(8.dp))
                             Box(
                                 Modifier.size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f))
+                                    // TalkBack can't hold; its double-tap is deliberate enough.
+                                    .semantics { role = Role.Button; onClick("Unlock") { locked = false; true } }
                                     .pointerInput(Unit) { detectTapGestures(onLongPress = { locked = false; haptics.performHapticFeedback(HapticFeedbackType.LongPress) }) },
                                 contentAlignment = Alignment.Center,
                             ) { Icon(AppIcons.Lock, "Unlock", tint = Color.White, modifier = Modifier.size(lookIcon(24))) }
@@ -430,6 +421,11 @@ private fun PlayerContent(
         if (spinner) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White, strokeWidth = 3.dp)
         }
+        if (guide) GestureGuide { Settings.gesturesSeen.value = true; engine.play() }
+        if (findSubtitles && uri != null) FindSubtitles(uri, controller.key.orEmpty(), controller.title, onDismiss = { findSubtitles = false }) {
+            findSubtitles = false
+            controller.addSubtitle(it)
+        }
         menu?.let { kind ->
             val close = { menu = null }
             LookMenu(onDismiss = close) {
@@ -447,22 +443,36 @@ private fun PlayerContent(
                             MenuItem("Lock controls", AppIcons.Lock) { locked = true; controls = true; close() }
                         }
                         MenuItem("Subtitles", AppIcons.ClosedCaption, value = state.subtitles.firstOrNull { it.id == state.subtitle }?.label ?: "Off") { menu = "subs" }
+                        MenuItem("Sound", AppIcons.SoundLine, value = state.audios.firstOrNull { it.id == state.audio }?.label) { menu = "sound" }
+                        MenuItem("Engine", AppIcons.Settings, value = engine.kind.label) { menu = "engine" }
                         MenuItem(if (zoom > 1f) "Fit to screen" else "Fill screen", AppIcons.Fullscreen) { zoom = if (zoom > 1f) 1f else fillZoom; close() }
                         if (!inline) MenuItem("Rotate", AppIcons.ScreenRotation) { onRotate(); close() }
+                        MenuItem("Play in the background", AppIcons.HeadphonesLine, value = if (Settings.backgroundPlay.value) "On" else "Off") {
+                            Settings.backgroundPlay.value = !Settings.backgroundPlay.value
+                        }
                     }
                     "subs" -> {
                         MenuHeader("Subtitles")
-                        MenuItem("Off", checked = state.subtitle == null) { engine.selectSubtitle(null); close() }
+                        MenuItem("Off", checked = state.subtitle == null) { controller.selectSubtitle(null); close() }
                         state.subtitles.forEach { track ->
-                            MenuItem(track.label, checked = track.id == state.subtitle) { engine.selectSubtitle(track.id); close() }
+                            MenuItem(track.label, checked = track.id == state.subtitle) { controller.selectSubtitle(track.id); close() }
                         }
                         MenuItem("Load from file", AppIcons.Folder) { close(); pickSubtitle.launch(arrayOf("*/*")) }
-                        if (engine.canDelaySubtitles) {
-                            val delay = controller.subtitleDelayMs
-                            MenuDivider()
-                            MenuHeader("Sync  ${if (delay > 0) "+" else ""}${String.format(Locale.US, "%.1f", delay / 1000f)} s")
-                            MenuChips(listOf("−0.1 s", "+0.1 s"), -1) { controller.shiftSubtitles(if (it == 0) -100 else 100) }
+                        MenuItem("Find online", AppIcons.SearchLine) { close(); findSubtitles = true }
+                        MenuDivider()
+                        SyncMenu("Subtitle", controller.subtitleDelayMs, engine, controller::shiftSubtitles)
+                    }
+                    "sound" -> {
+                        MenuHeader("Sound track")
+                        if (state.audios.isEmpty()) MenuItem("This video has no sound", checked = false) {}
+                        state.audios.forEach { track ->
+                            MenuItem(track.label, checked = track.id == state.audio) { controller.selectAudio(track.id); close() }
                         }
+                        MenuDivider()
+                        MenuHeader("Louder than the file")
+                        MenuChips(boosts.map { "${(it * 100).toInt()}%" }, boosts.indexOf(controller.boost)) { controller.raiseVolume(boosts[it]) }
+                        MenuDivider()
+                        SyncMenu("Sound", controller.audioDelayMs, engine, controller::shiftAudio)
                     }
                     "engine" -> {
                         val choice = controller.choice
@@ -482,6 +492,39 @@ private fun PlayerContent(
     }
 }
 
+private val boosts = listOf(1f, 1.5f, 2f, 3f)
+
+/** Moves the [what] against the picture in steps; "later" is for when it comes too early. */
+@Composable
+private fun SyncMenu(what: String, delayMs: Long, engine: Engine, onShift: (Long?) -> Unit) {
+    MenuHeader(
+        "$what sync: " + when {
+            delayMs == 0L -> "as in the file"
+            else -> "${String.format(Locale.US, "%.1f", abs(delayMs) / 1000f)} s ${if (delayMs > 0) "later" else "earlier"}"
+        },
+    )
+    MenuChips(listOf("0.5 s earlier", "0.1 s earlier", "0.1 s later", "0.5 s later", "Reset"), -1) { onShift(listOf(-500L, -100L, 100L, 500L, null)[it]) }
+    if (!engine.canShift) Text(
+        "Changing this moves the video to the mpv engine.", color = Color(0xFF9A9AA3), fontSize = AetherText.Caption,
+        modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp),
+    )
+}
+
+/** Media3's subtitles, drawn as set under Settings > Player > Subtitles; [lift] keeps them clear of the controls. */
+@Composable
+internal fun BoxScope.CueText(text: String, height: Dp, safeBottom: Dp = 0.dp, lift: Dp = 0.dp) {
+    Text(
+        text, color = SubtitleStyle.color, textAlign = TextAlign.Center,
+        style = TextStyle(
+            fontSize = (18 * Settings.subtitleScale.value).sp, fontWeight = FontWeight.Medium, fontFamily = SubtitleStyle.composeFont,
+            shadow = Shadow(Color.Black, Offset(0f, 2f), 6f),
+        ),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(
+            start = 24.dp, end = 24.dp, bottom = safeBottom + maxOf(lift, 28.dp.coerceAtMost(height / 8) + height * (Settings.subtitlePosition.value / 100f)),
+        ),
+    )
+}
+
 /** The gesture readout, in its own scope: it changes on every finger movement, and the player must not redraw with it. */
 @Composable
 private fun BoxScope.Readout(text: () -> String?, at: () -> Alignment, modifier: Modifier) {
@@ -497,7 +540,7 @@ private fun Pill(text: String, modifier: Modifier = Modifier) {
         fontSize = AetherText.Body,
         fontWeight = FontWeight.Medium,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
+            .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.6f))
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )

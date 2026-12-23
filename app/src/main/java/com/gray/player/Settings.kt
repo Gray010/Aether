@@ -106,7 +106,15 @@ object Settings {
     // Subtitles
     val subtitlesOn = Setting("subtitles_on", true)
     val mutePlayerTab = Setting("mute_player_tab", true)
-    val subtitleScale = Setting("subtitle_scale", 0.8f)
+    val subtitleScale = Setting("subtitle_scale", 1f)
+    val subtitleFont = Setting("subtitle_font", "Sans") // see SubtitleStyle for this and the colour
+    val subtitleColor = Setting("subtitle_color", "White")
+    /** How far above the bottom edge, in percent of the picture's height. */
+    val subtitlePosition = Setting("subtitle_position", 0)
+    /** What "Find subtitles online" looks for. */
+    val subtitleLanguage = Setting("subtitle_language", "en")
+    /** The sound goes on, with controls on the lock screen, when Aether is left while playing. */
+    val backgroundPlay = Setting("background_play", false)
     val autoRotate = Setting("auto_rotate", true)
     val skipSeconds = Setting("skip_seconds", 10)
     val holdSpeed = Setting("hold_speed", 2f)
@@ -124,6 +132,10 @@ object Settings {
     // Browser
     val startTab = Setting("start_tab", "HOME")
     val showHidden = Setting("show_hidden", false)
+    /** The short tour of the player's gestures has been seen. */
+    val gesturesSeen = Setting("gestures_seen", false)
+    /** Also show the sizes and gaps most people never touch. */
+    val fineTuning = Setting("fine_tuning", false)
     val tileMinWidth = Setting("tile_min_width", 160)
 
     // Gallery (defaults from Gray's Gallery explorer export, Dec 6)
@@ -159,16 +171,16 @@ object Settings {
     val background = Setting("background", "OLED")
     val cornerRadius = Setting("corner_radius", 13)
     val seekThickness = Setting("seek_thickness", 2)
-    val controlScale = Setting("control_scale", 0.9f)
-    val textScale = Setting("text_scale", 1.1f)
+    val controlScale = Setting("control_scale", 1f)
+    val textScale = Setting("text_scale", 1f)
     /** Display size: scales everything (like the phone's DPI) inside Aether only. */
-    val uiScale = Setting("ui_scale", 0.75f)
+    val uiScale = Setting("ui_scale", 1f)
     val treeExpanded = Setting("tree_expanded", true)
     /** Also list videos in hidden (dot) and .nomedia folders; needs "All files access". */
     val scanHidden = Setting("scan_hidden", false)
-    val iconScale = Setting("icon_scale", 1.2f)
-    val titleSize = Setting("title_size", 34)
-    val showBorders = Setting("show_borders", false)
+    val iconScale = Setting("icon_scale", 1f)
+    val titleSize = Setting("title_size", 30)
+    val showBorders = Setting("show_borders", true)
     val showPathBar = Setting("show_path_bar", false)
     val showStoragePill = Setting("show_storage_pill", true)
     /** Height of the tab bar, without the system navigation-bar inset. */
@@ -188,16 +200,16 @@ object Settings {
     val playerTime = Setting("player_time", "Combined") // Under, Beside, Combined, None
     val playerThumb = Setting("player_thumb", "None") // Circle, Bar, None
     val playerExtras = Setting("player_extras", "Menu") // Bottom, Top, Menu: speed, subtitles, mute, lock
-    val playerScrim = Setting("player_scrim", "Bottom") // Both, Bottom, Dim, None
+    val playerScrim = Setting("player_scrim", "Both") // Both, Bottom, Dim, None
     val playerScrimStrength = Setting("player_scrim_strength", 0.8f)
     val playerMenuStyle = Setting("player_menu_style", "Card") // Card, Sheet, Side
     val playerEdge = Setting("player_edge", 8)
     val playerGap = Setting("player_gap", 0)
     val playerPlaySize = Setting("player_play_size", 1.2f)
-    val playerTrack = Setting("player_track", 0.15f)
+    val playerTrack = Setting("player_track", 0.3f)
     val playerAccent = Setting("player_accent", "Red")
     val playerSeekAccent = Setting("player_seek_accent", true)
-    val playerIconScale = Setting("player_icon_scale", 1.8f)
+    val playerIconScale = Setting("player_icon_scale", 1.4f)
 
     /** The look currently in use: a preset name from [Looks], or "Custom" once any look knob is changed. */
     val look = Setting("look", "Marquee")

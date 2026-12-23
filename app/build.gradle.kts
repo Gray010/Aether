@@ -16,8 +16,15 @@ android {
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "2.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
-        // Gray's phone is arm64; other ABIs would add ~90 MB of mpv/FFmpeg per APK.
-        ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    // One APK per processor type: mpv and FFmpeg take some 30 MB for each. x86_64 is for emulators and Chromebooks.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     signingConfigs {
@@ -41,6 +48,11 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // For the Play Store, which allows neither "All files access" for a player nor updates from elsewhere; see src/play.
+        create("play") { initWith(getByName("release")) }
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 
     compileOptions {
@@ -72,4 +84,7 @@ dependencies {
     implementation("com.hierynomus:smbj:0.15.0")
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }

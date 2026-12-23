@@ -1,7 +1,12 @@
 package com.gray.player.player
 
 import android.content.Context
+import android.media.AudioManager
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
+import android.util.Log
+import kotlin.math.log10
+import kotlin.math.roundToInt
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -38,6 +43,8 @@ class Media3Engine(
     override val decoder: Decoder,
     startMs: Long,
     avoid: Set<String>,
+    /** Load and show the first frame, but wait for play(). */
+    startPaused: Boolean = false,
 ) : Engine {
     override val kind = EngineKind.MEDIA3
     private val _state = MutableStateFlow(EngineState())
@@ -83,6 +90,7 @@ class Media3Engine(
         // Keep the last seconds in memory so dragging backwards doesn't re-read the file. Longer would starve 4K of buffer.
         .setLoadControl(DefaultLoadControl.Builder().setBackBuffer(5_000, true).build())
         .build()
+        .apply { audioSessionId = context.getSystemService(AudioManager::class.java).generateAudioSessionId() }
 
     init {
         player.setVideoFrameMetadataListener { timeUs, _, _, _ -> shownMs = timeUs / 1000 }
@@ -105,7 +113,8 @@ class Media3Engine(
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
-                _state.update { it.copy(videoWidth = videoSize.width, videoHeight = videoSize.height) }
+                // Nothing to show in the background isn't a new size.
+                if (videoSize.width > 0) _state.update { it.copy(videoWidth = videoSize.width, videoHeight = videoSize.height) }
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -121,15 +130,16 @@ class Media3Engine(
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                val text = tracks.groups.withIndex().filter { it.value.type == C.TRACK_TYPE_TEXT }
-                val subs = text.flatMap { (g, group) ->
-                    (0 until group.length).map { t ->
+                fun list(type: Int): Pair<List<SubTrack>, String?> {
+                    val found = tracks.groups.withIndex().filter { it.value.type == type }.flatMap { (g, group) -> (0 until group.length).map { Triple(g, it, group) } }
+                    return found.mapIndexed { n, (g, t, group) ->
                         val f = group.getTrackFormat(t)
-                        SubTrack("$g:$t", f.label ?: f.language?.let { Locale.forLanguageTag(it).displayLanguage } ?: "Track ${g + 1}")
-                    }
+                        SubTrack("$g:$t", trackLabel(f.label, f.language, f.channelCount.coerceAtLeast(0), n + 1))
+                    } to found.firstOrNull { (_, t, group) -> group.isTrackSelected(t) }?.let { (g, t) -> "$g:$t" }
                 }
-                val on = text.firstNotNullOfOrNull { (g, group) -> (0 until group.length).firstOrNull { group.isTrackSelected(it) }?.let { "$g:$it" } }
-                _state.update { it.copy(subtitles = subs, subtitle = on) }
+                val (subs, sub) = list(C.TRACK_TYPE_TEXT)
+                val (audios, audio) = list(C.TRACK_TYPE_AUDIO)
+                _state.update { it.copy(subtitles = subs, subtitle = sub, audios = audios, audio = audio) }
                 val missing = listOf(C.TRACK_TYPE_VIDEO to "video", C.TRACK_TYPE_AUDIO to "audio")
                     .firstOrNull { (type, _) ->
                         tracks.containsType(type) && !tracks.isTypeSupported(type, false)
@@ -150,7 +160,7 @@ class Media3Engine(
             .build()
         player.setMediaItem(item(), startMs)
         player.prepare()
-        player.playWhenReady = true
+        player.playWhenReady = !startPaused
         handler.postDelayed(pollDrops, 1_000)
     }
 
@@ -191,8 +201,27 @@ class Media3Engine(
     }
 
     override fun setMuted(muted: Boolean) { player.volume = if (muted) 0f else 1f }
+
+    /** Made only when asked for; it acts on this player's sound alone. */
+    private var louder: LoudnessEnhancer? = null
+
+    override fun setBoost(times: Float) {
+        // Some phones ship without the effect; the video then just stays as loud as it is.
+        runCatching {
+            val fx = louder ?: LoudnessEnhancer(player.audioSessionId).also { louder = it }
+            fx.setTargetGain((2000 * log10(times)).roundToInt()) // in hundredths of a dB
+            fx.enabled = times > 1f
+        }.onFailure { Log.w("Media3Engine", "No volume boost on this phone", it) }
+    }
+
+    override fun setVideo(on: Boolean) {
+        meter.reset(SystemClock.elapsedRealtime())
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !on).build()
+    }
+
     override fun release() {
         released = true
+        louder?.release()
         handler.removeCallbacks(pollDrops)
         handler.removeCallbacks(settleDrag)
         player.release()
@@ -200,18 +229,21 @@ class Media3Engine(
 
     private fun item() = MediaItem.Builder().setUri(uri).setSubtitleConfigurations(external).build()
 
+    private fun choice(id: String) = id.split(':').map(String::toInt).let { (g, t) -> TrackSelectionOverride(player.currentTracks.groups[g].mediaTrackGroup, t) }
+
+    override fun selectAudio(id: String) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setOverrideForType(choice(id)).build()
+    }
+
     override fun selectSubtitle(id: String?) {
         val builder = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, id == null)
-        if (id != null) {
-            val (g, t) = id.split(':').map(String::toInt)
-            builder.setOverrideForType(TrackSelectionOverride(player.currentTracks.groups[g].mediaTrackGroup, t))
-        }
+        if (id != null) builder.setOverrideForType(choice(id))
         player.trackSelectionParameters = builder.build()
     }
 
     override fun addSubtitle(uri: Uri) {
-        val name = displayName(context, uri).lowercase()
+        val name = displayName(context, uri).orEmpty().lowercase()
         val mime = when {
             name.endsWith(".vtt") -> MimeTypes.TEXT_VTT
             name.endsWith(".ass") || name.endsWith(".ssa") -> MimeTypes.TEXT_SSA

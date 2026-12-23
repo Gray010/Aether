@@ -1,49 +1,24 @@
 package com.gray.player.browse
 
-import com.gray.player.Settings
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import android.net.Uri
-import com.gray.player.network.NetworkBrowser
-import com.gray.player.network.SmbServers
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.time.Instant
-import java.time.ZoneId
-import java.util.Locale
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,70 +26,100 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import com.gray.player.iconSize
-import com.gray.player.titleFont
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
+import com.gray.player.AetherText
+import com.gray.player.Corners
 import com.gray.player.LocalBarSpace
 import com.gray.player.PillText
+import com.gray.player.Settings
+import com.gray.player.TouchSize
+import com.gray.player.columnsFor
 import com.gray.player.data.Folder
 import com.gray.player.data.Layout
 import com.gray.player.data.SortBy
 import com.gray.player.data.Store
 import com.gray.player.data.Video
 import com.gray.player.data.VideoRepository
+import com.gray.player.data.episode
+import com.gray.player.iconSize
+import com.gray.player.network.NetworkBrowser
+import com.gray.player.network.SmbServers
+import com.gray.player.titleFont
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Layout.listLike get() = this == Layout.LIST || this == Layout.TREE
 
 private val layouts = listOf(Layout.GRID to "Grid", Layout.LIST to "List", Layout.BIG to "Big", Layout.TREE to "Tree")
 
-private enum class Scope(val label: String) { FOLDERS("Folders"), ALL("All"), FAVORITES("Favorites"), NETWORK("Network") }
+private enum class Scope(val label: String) { FOLDERS("Folders"), SERIES("Series"), ALL("All"), FAVORITES("Favorites"), NETWORK("Network") }
 
-/** Asks the Files tab to show "All videos", and optionally to open the search field. */
-class FilesRequest(val search: Boolean)
+/** What the Files tab lists right now, filtered and sorted off the main thread; [place] tells which page it is for. */
+private class Listing(val place: Any, val folders: List<Folder>, val videos: List<Video>, val unwatched: Map<String, Int>)
+
+/** Asks the Files tab to show "All videos", with the search field open for [search], or the shares for [network]. */
+class FilesRequest(val search: Boolean = false, val network: Boolean = false)
 
 /** The Files tab: folders, all videos and favorites, with search, layouts and sort. */
 @Composable
@@ -124,14 +129,13 @@ fun BrowseScreen(
     folderId: String?,
     onFolder: (String?) -> Unit,
     onOpen: (Video) -> Unit,
-    onStartOver: (Video) -> Unit,
     servers: SmbServers,
-    onPlayLink: (Uri, String) -> Unit,
+    onPlayLink: (uri: Uri, name: String, key: String) -> Unit,
     active: Boolean = true,
     request: FilesRequest? = null,
     onRequestHandled: () -> Unit = {},
 ) {
-    val videos by repository.videos.collectAsStateWithLifecycle()
+    val library by repository.library.collectAsStateWithLifecycle()
     val favorites by store.favorites.collectAsStateWithLifecycle()
     val hidden by store.hiddenFolders.collectAsStateWithLifecycle()
     val progress by store.progress.collectAsStateWithLifecycle()
@@ -139,13 +143,13 @@ fun BrowseScreen(
     val descending by store.descending.collectAsStateWithLifecycle()
     val layout by store.layout.collectAsStateWithLifecycle()
 
-    var scope by rememberSaveable { mutableIntStateOf(Scope.FOLDERS.ordinal) }
+    var scope by rememberSaveable { mutableStateOf(Scope.FOLDERS) }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var focusSearch by remember { mutableStateOf(false) }
     LaunchedEffect(request) {
         val r = request ?: return@LaunchedEffect
-        scope = Scope.ALL.ordinal
+        scope = if (r.network) Scope.NETWORK else Scope.ALL
         query = ""
         if (r.search) { searchOpen = true; focusSearch = true }
         onRequestHandled()
@@ -153,13 +157,9 @@ fun BrowseScreen(
     val searchStyle = Settings.searchStyle.value
     val floating = searchStyle == "Floating"
     val showHidden = Settings.showHidden.value
-    var sheet by remember { mutableStateOf<Video?>(null) }
-    var moving by remember { mutableStateOf<Video?>(null) }
-    var renaming by remember { mutableStateOf<Video?>(null) }
-    var confirmDelete by remember { mutableStateOf<List<Video>?>(null) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
     val selecting = selected.isNotEmpty()
-    val actions = rememberFileActions(onChanged = { selected = emptySet(); repository.refresh() })
+    val menu = LocalVideoMenu.current
 
     // Not while another tab is on screen and this one is only kept nearby for a swipe.
     BackHandler(enabled = active && (selecting || query.isNotEmpty() || folderId != null)) {
@@ -170,26 +170,38 @@ fun BrowseScreen(
         }
     }
 
-    val all = videos.orEmpty()
-    val allFolders = remember(all) { all.toFolders() }
-    val folders = remember(allFolders, hidden, showHidden, sort, descending) {
-        allFolders.filter { showHidden || it.id !in hidden }.sortedWith(folderComparator(sort, descending))
-    }
-    val unwatched = remember(allFolders, progress) { allFolders.associate { f -> f.id to f.videos.count { it.key !in progress } } }
-    val currentFolder = remember(allFolders, folderId) { folderId?.let { id -> allFolders.firstOrNull { it.id == id } } }
-    val visible = remember(all, hidden, showHidden) { if (showHidden) all else all.filter { it.folderId !in hidden } }
-    val videoOrder = remember(sort, descending) { videoComparator(sort, descending) }
-    val shown = remember(visible, currentFolder, scope, query, favorites, videoOrder) {
-        when {
-            query.isNotBlank() -> visible.filter { it.name.contains(query.trim(), ignoreCase = true) }
-            currentFolder != null -> currentFolder.videos
-            scope == Scope.ALL.ordinal -> visible
-            scope == Scope.FAVORITES.ordinal -> visible.filter { it.key in favorites }
-            else -> emptyList()
-        }.sortedWith(videoOrder)
-    }
-    val showFolders = query.isBlank() && currentFolder == null && scope == Scope.FOLDERS.ordinal
+    val all = library?.videos.orEmpty()
+    // Deleted or moved away while selected.
+    LaunchedEffect(all) { if (selecting) selected = selected intersect all.map { it.id }.toSet() }
+    val scopes = remember(library) { Scope.entries.filter { it != Scope.SERIES || library?.series.orEmpty().isNotEmpty() } }
+    if (library != null && scope !in scopes) scope = Scope.FOLDERS
+    val currentFolder = remember(library, folderId) { folderId?.let { id -> library?.run { folders + series }?.firstOrNull { it.id == id } } }
     val atRoot = query.isBlank() && currentFolder == null
+    val showFolders = atRoot && (scope == Scope.FOLDERS || scope == Scope.SERIES)
+    val videoOrder = remember(sort, descending) { videoComparator(sort, descending) }
+    val place = Triple(currentFolder?.id, scope, query.isBlank())
+    val listing by produceState<Listing?>(null, library, place, query, favorites, progress, hidden, showHidden, sort, descending) {
+        val lib = library ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val visible = if (showHidden) lib.videos else lib.videos.filter { it.folderId !in hidden }
+            val folders = when {
+                !atRoot -> emptyList()
+                scope == Scope.SERIES -> lib.series.sortedBy { it.name.lowercase() }
+                else -> lib.folders.filter { showHidden || it.id !in hidden }.sortedWith(folderComparator(sort, descending))
+            }
+            val videos = when {
+                query.isNotBlank() -> visible.filter { it.name.contains(query.trim(), ignoreCase = true) }.sortedWith(videoOrder)
+                currentFolder != null -> if (currentFolder.isSeries) currentFolder.videos else currentFolder.videos.sortedWith(videoOrder)
+                scope == Scope.ALL -> visible.sortedWith(videoOrder)
+                scope == Scope.FAVORITES -> visible.filter { it.key in favorites }.sortedWith(videoOrder)
+                else -> emptyList()
+            }
+            Listing(place, folders, videos, folders.associate { f -> f.id to f.videos.count { it.key !in progress } })
+        }
+    }
+    val ready = listing?.takeIf { it.place == place }
+    val folders = ready?.folders.orEmpty()
+    val shown = ready?.videos.orEmpty()
 
     val selectedVideos = remember(all, selected) { all.filter { it.id in selected } }
     CollapsingHeader(if (selecting) "${selected.size} selected" else currentFolder?.name ?: "Files", key = listOf(folderId, scope, layout), header = { Column {
@@ -203,8 +215,8 @@ fun BrowseScreen(
                     store.setFavorite(keys, favorite = !favorites.containsAll(keys))
                     selected = emptySet()
                 },
-                onShare = { actions.share(selectedVideos) },
-                onDelete = { confirmDelete = selectedVideos },
+                onShare = { menu.share(selectedVideos) },
+                onDelete = { menu.delete(selectedVideos) },
             )
         } else ScreenHeader(
             title = currentFolder?.name ?: "Files",
@@ -215,23 +227,23 @@ fun BrowseScreen(
                 Icon(Icons.Filled.Search, "Search", tint = Aether.Text, modifier = Modifier.size(iconSize(24)))
             }
         }
-        if (currentFolder != null && !selecting) {
-            val idByPath = remember(allFolders) { allFolders.associate { it.path.trim('/') to it.id } }
+        if (currentFolder != null && !currentFolder.isSeries && !selecting) {
+            val idByPath = remember(library) { library?.folders.orEmpty().associate { it.path.trim('/') to it.id } }
             Breadcrumbs(remember(currentFolder.path, idByPath) { crumbsFor(currentFolder.path) { idByPath[it] } }, onRoot = { onFolder(null) }, onFolder = { onFolder(it) })
         }
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = pageMargin()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (searchStyle == "Field" || searchOpen) SearchField(query, onChange = { query = it }, autoFocus = searchStyle != "Field" || focusSearch)
             if (Settings.showPathBar.value) Text(
                 "/storage/emulated/0/" + (currentFolder?.path ?: ""),
                 color = Aether.Dim,
-                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = AetherText.Caption, fontWeight = FontWeight.Medium),
                 maxLines = 1,
                 overflow = TextOverflow.StartEllipsis,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Aether.Card)
-                    .border(1.dp, Aether.Border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().clip(Corners.Medium).background(Aether.Card)
+                    .border(1.dp, Aether.Border, Corners.Medium).padding(horizontal = 12.dp, vertical = 8.dp),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PillText("${if (showFolders) folders.size else shown.size} items")
+                if (ready != null && scope != Scope.NETWORK) PillText("${if (showFolders) folders.size else shown.size} items")
                 if (!floating) {
                     Spacer(Modifier.weight(1f))
                     LayoutStrip(layout) { Settings.look.value = "Custom"; store.setLayout(it) }
@@ -240,12 +252,13 @@ fun BrowseScreen(
             }
             if (atRoot) {
                 if (Settings.scopeStyle.value == "Tabs") {
-                    ScopeTabs(scope) { scope = it }
-                } else ChipRow(Scope.entries.map { it.label }, scope) { scope = it }
+                    ScopeTabs(scopes.map { it.label }, scopes.indexOf(scope)) { scope = scopes[it] }
+                } else ChipRow(scopes.map { it.label }, scopes.indexOf(scope)) { scope = scopes[it] }
             }
         }
         Spacer(Modifier.height(12.dp))
     } }) { top, barBottom ->
+        val openMenu = { v: Video -> menu.open(v, onSelect = { selected = selected + v.id }) }
         val side = Settings.sideMargin.value.dp
         val gapX = Settings.gapAcross.value.dp
         val gapY = if (layout.listLike) 10.dp else Settings.gapDown.value.dp
@@ -253,21 +266,36 @@ fun BrowseScreen(
         Box(Modifier.fillMaxSize()) {
         val folderColumns = when (layout) {
             Layout.LIST, Layout.TREE -> GridCells.Adaptive(400.dp)
-            Layout.GRID -> Settings.folderColumns.value.let { if (it > 0) GridCells.Fixed(it) else GridCells.Adaptive(Settings.tileMinWidth.value.dp) }
+            Layout.GRID -> Settings.folderColumns.value.let { if (it > 0) GridCells.Fixed(columnsFor(it)) else GridCells.Adaptive(Settings.tileMinWidth.value.dp) }
             Layout.BIG -> GridCells.Adaptive((Settings.tileMinWidth.value * 2).dp)
         }
         when {
-            atRoot && scope == Scope.NETWORK.ordinal -> NetworkBrowser(servers, top, active, onPlayLink)
-            videos == null -> Box(Modifier.fillMaxSize().padding(top = top), Alignment.Center) { CircularProgressIndicator(color = Aether.Indigo) }
-            atRoot && query.isBlank() && scope != Scope.FAVORITES.ordinal && layout == Layout.TREE -> TreeList(
-                folders, hidden, videoOrder, top, selected,
+            atRoot && scope == Scope.NETWORK -> NetworkBrowser(servers, top, active, onPlayLink)
+            library == null -> LoadingTiles(Modifier.padding(top = top), if (layout.listLike) 1 else columnsFor(2), rows = layout.listLike)
+            ready == null -> Unit // for a frame or two, while it is sorted
+            atRoot && (scope == Scope.FOLDERS || scope == Scope.ALL) && layout == Layout.TREE -> TreeList(
+                if (scope == Scope.ALL) remember(library, hidden, showHidden) { library!!.folders.filter { showHidden || it.id !in hidden } } else folders, hidden, videoOrder, top, selected,
                 onOpen = onOpen,
                 onToggleSelect = { v -> selected = if (v.id in selected) selected - v.id else selected + v.id },
-                onHold = { v -> if (selecting) selected = if (v.id in selected) selected - v.id else selected + v.id else sheet = v },
-                onMore = { sheet = it },
+                onHold = { v -> if (selecting) selected = if (v.id in selected) selected - v.id else selected + v.id else openMenu(v) },
+                onMore = openMenu,
                 onOpenFolder = { onFolder(it) },
                 onToggleHidden = { store.toggleHidden(it) },
             )
+            shown.isEmpty() && folders.isEmpty() -> Column(Modifier.padding(top = top)) {
+                when {
+                    query.isNotBlank() -> EmptyState(AppIcons.SearchLine, "No videos match \"$query\"", null, "Clear search") { query = "" }
+                    scope == Scope.FAVORITES && all.isNotEmpty() -> EmptyState(
+                        AppIcons.HeartLine, "No favorites yet", "Press and hold a video, then tap Favorite.", "Show all videos",
+                    ) { scope = Scope.ALL }
+                    hidden.isNotEmpty() && !showHidden && all.isNotEmpty() -> EmptyState(
+                        AppIcons.FilesLine, "Every folder is hidden", null, "Show hidden folders",
+                    ) { Settings.showHidden.value = true }
+                    else -> EmptyState(
+                        AppIcons.FilesLine, "No videos on this phone yet", "Copy some over, or play them from your computer or NAS.", "Add a network share",
+                    ) { scope = Scope.NETWORK; onFolder(null) }
+                }
+            }
             showFolders -> LazyVerticalGrid(
                 columns = folderColumns,
                 contentPadding = PaddingValues(start = side, end = side, top = top, bottom = bottom),
@@ -278,33 +306,23 @@ fun BrowseScreen(
                 items(folders, key = { it.id }) { folder ->
                     FolderItem(
                         folder, folder.id in hidden, layout,
-                        unwatched = unwatched[folder.id] ?: 0,
+                        unwatched = ready.unwatched[folder.id] ?: 0,
                         onOpen = { onFolder(folder.id) },
                         onToggleHidden = { store.toggleHidden(folder.id) },
                     )
                 }
             }
-            shown.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = top), Alignment.Center) {
-                Text(
-                    when {
-                        query.isNotBlank() -> "No videos match \"$query\""
-                        scope == Scope.FAVORITES.ordinal -> "Tap ⋮ on a video to add it to favorites"
-                        else -> "No videos found"
-                    },
-                    color = Aether.Sub,
-                )
-            }
-            else -> VideoGallery(shown, layout, PaddingValues(start = side, end = side, top = top, bottom = bottom), gapX, gapY, barBottom) { video, original ->
+            else -> VideoGallery(shown, if (currentFolder?.isSeries == true && query.isBlank()) "Season" else Settings.groupBy.value, layout, PaddingValues(start = side, end = side, top = top, bottom = bottom), gapX, gapY, barBottom) { video, original ->
                 val isSelected = if (selecting) video.id in selected else null
                 val toggle = { selected = if (video.id in selected) selected - video.id else selected + video.id }
                 val click = { if (selecting) toggle() else onOpen(video) }
                 // Press and hold previews the video; while selecting it adds to the selection.
-                val hold = { if (selecting) toggle() else sheet = video }
+                val hold = { if (selecting) toggle() else openMenu(video) }
                 val location = if (currentFolder == null) video.folderName else null
                 if (layout.listLike) {
-                    VideoRow(video, progress[video.key], isSelected, onClick = click, onLongClick = hold, onMore = { sheet = video }, location = location)
+                    VideoRow(video, progress[video.key], isSelected, onClick = click, onLongClick = hold, onMore = { openMenu(video) }, location = location)
                 } else {
-                    VideoTile(video, progress[video.key], isSelected, onClick = click, onLongClick = hold, onMore = { sheet = video }, original = original, location = location)
+                    VideoTile(video, progress[video.key], isSelected, onClick = click, onLongClick = hold, onMore = { openMenu(video) }, original = original, location = location)
                 }
             }
         }
@@ -316,54 +334,6 @@ fun BrowseScreen(
             modifier = Modifier.align(Alignment.BottomCenter).unpulled().padding(bottom = LocalBarSpace.current),
         )
         }
-    }
-
-    sheet?.let { video ->
-        PreviewSheet(
-            video = video,
-            favorite = video.key in favorites,
-            watched = progress[video.key]?.watched == true,
-            resumeMs = progress[video.key]?.takeUnless { it.watched }?.positionMs ?: 0L,
-            actions = SheetActions(
-                onPlay = { sheet = null; onOpen(video) },
-                onStartOver = { sheet = null; onStartOver(video) },
-                onToggleFavorite = { store.toggleFavorite(video.key) },
-                onToggleWatched = { store.setWatched(video.key, progress[video.key]?.watched != true, video.durationMs) },
-                onShare = { actions.share(listOf(video)) },
-                onRename = { sheet = null; renaming = video },
-                onMove = { sheet = null; moving = video },
-                onSelect = { sheet = null; selected = selected + video.id },
-                onDelete = { sheet = null; confirmDelete = listOf(video) },
-            ),
-            onDismiss = { sheet = null },
-        )
-    }
-    renaming?.let { video ->
-        RenameDialog(video, onDismiss = { renaming = null }) { name ->
-            renaming = null
-            actions.rename(video, name)
-        }
-    }
-    moving?.let { video ->
-        MoveDialog(
-            remember(allFolders, video) { moveTargets(allFolders.filter { !it.id.startsWith("file:") }.map { it.path }, video.folderPath) },
-            onDismiss = { moving = null },
-        ) { path ->
-            moving = null
-            actions.move(video, path)
-        }
-    }
-    confirmDelete?.let { list ->
-        AlertDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = { Text(if (list.size == 1) "Delete this video?" else "Delete ${list.size} videos?") },
-            text = { Text("They go to the phone's trash, where you can restore them for 30 days.") },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = null; actions.delete(list) }) { Text("Delete", color = Aether.Danger) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
-            containerColor = Aether.Card,
-        )
     }
 }
 
@@ -381,61 +351,13 @@ private fun SelectionBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Cancel selection", tint = Aether.Text) }
-        Text("$count selected", color = Aether.Text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text("$count selected", color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         TextButton(onClick = onSelectAll) { Text("All", color = Aether.Indigo) }
         IconButton(onClick = onFavorite) { Icon(Icons.Filled.Favorite, "Favorite", tint = Aether.Text) }
         IconButton(onClick = onShare) { Icon(Icons.Filled.Share, "Share", tint = Aether.Text) }
         IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete", tint = Aether.Danger) }
     }
 }
-
-@Composable
-private fun RenameDialog(video: Video, onDismiss: () -> Unit, onRename: (String) -> Unit) {
-    var name by remember { mutableStateOf(video.name.substringBeforeLast('.')) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Rename") },
-        text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onRename(name) }, enabled = name.isNotBlank()) { Text("Rename") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        containerColor = Aether.Card,
-    )
-}
-
-/** Picks a folder by tapping it, or names a new one inside Movies. */
-@Composable
-private fun MoveDialog(folders: List<String>, onDismiss: () -> Unit, onMove: (String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    // Slashes would make nested folders, and names of only dots mean "up one level".
-    val clean = name.replace('/', ' ').trim().trim('.')
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Move to folder") },
-        text = {
-            Column {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    folders.forEach { path ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onMove("$path/") },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(AppIcons.Folder, null, tint = Aether.folderColor(path.substringAfterLast('/')), modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text(path, color = Aether.Text, fontSize = 14.sp)
-                        }
-                    }
-                }
-                OutlinedTextField(name, { name = it }, label = { Text("Or a new folder in Movies") }, singleLine = true, modifier = Modifier.padding(top = 8.dp))
-            }
-        },
-        confirmButton = { TextButton(onClick = { onMove("Movies/$clean/") }, enabled = clean.isNotBlank()) { Text("Move") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        containerColor = Aether.Card,
-    )
-}
-
-fun List<Video>.toFolders(): List<Folder> =
-    groupBy { it.folderId }.map { (id, list) -> Folder(id, list.first().folderName, list.first().folderPath, list) }
 
 @Composable
 private fun FolderItem(
@@ -480,13 +402,13 @@ private fun Breadcrumbs(crumbs: List<Crumb>, onRoot: () -> Unit, onFolder: (Stri
                 else -> null
             }
             Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                Modifier.heightIn(min = TouchSize).clip(Corners.Small)
                     .then(if (open != null) Modifier.clickable(onClick = open) else Modifier).padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     c.label, color = if (last) Aether.Text else if (open != null) Aether.Sub else Aether.Dim,
-                    fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                    fontSize = AetherText.Body, fontWeight = FontWeight.Medium, maxLines = 1,
                 )
             }
         }
@@ -497,9 +419,9 @@ private fun Breadcrumbs(crumbs: List<Crumb>, onRoot: () -> Unit, onFolder: (Stri
 internal fun SearchField(query: String, onChange: (String) -> Unit, autoFocus: Boolean = false) {
     val focus = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = Corners.Large
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(Aether.Card).border(1.dp, Aether.Border, shape)
+        Modifier.fillMaxWidth().heightIn(min = TouchSize).clip(shape).background(Aether.Card).border(1.dp, Aether.Border, shape)
             .padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -509,11 +431,11 @@ internal fun SearchField(query: String, onChange: (String) -> Unit, autoFocus: B
             value = query,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = TextStyle(color = Aether.Text, fontSize = 14.sp),
+            textStyle = TextStyle(color = Aether.Text, fontSize = AetherText.Body),
             cursorBrush = SolidColor(Aether.Indigo),
             modifier = Modifier.weight(1f).focusRequester(focus),
             decorationBox = { field ->
-                if (query.isEmpty()) Text("Search", color = Aether.Dim, fontSize = 14.sp)
+                if (query.isEmpty()) Text("Search", color = Aether.Dim, fontSize = AetherText.Body)
                 field()
             },
         )
@@ -531,16 +453,16 @@ internal fun LayoutStrip(selected: Layout, onSelect: (Layout) -> Unit) {
             val on = layout == selected
             val tint = if (on) Aether.Indigo else Aether.Sub
             Box(
-                Modifier.defaultMinSize(48.dp, 48.dp).selectable(on, role = Role.RadioButton) { onSelect(layout) }.semantics { contentDescription = name },
+                Modifier.defaultMinSize(TouchSize, TouchSize).selectable(on, role = Role.RadioButton) { onSelect(layout) }.semantics { contentDescription = name },
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
-                    Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (on) Aether.Indigo.copy(alpha = 0.17f) else Color.Transparent)
+                    Modifier.height(36.dp).clip(CircleShape).background(if (on) Aether.Indigo.copy(alpha = 0.17f) else Color.Transparent)
                         .padding(horizontal = if (on) 12.dp else 0.dp).animateContentSize().clearAndSetSemantics {},
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(layout.icon, null, tint = tint, modifier = Modifier.size(iconSize(18)))
-                    if (on) Text(name, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 7.dp))
+                    if (on) Text(name, color = tint, fontSize = AetherText.Caption, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 7.dp))
                 }
             }
         }
@@ -555,16 +477,16 @@ private val Layout.icon get() = when (this) {
 }
 
 @Composable
-internal fun ScopeTabs(selected: Int, onSelect: (Int) -> Unit) {
+internal fun ScopeTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth()) {
-            Scope.entries.forEach { s ->
-                val on = selected == s.ordinal
+            labels.forEachIndexed { i, label ->
+                val on = selected == i
                 Box(
-                    Modifier.weight(1f).heightIn(min = 48.dp).selectable(on, role = Role.Tab) { onSelect(s.ordinal) },
+                    Modifier.weight(1f).heightIn(min = TouchSize).selectable(on, role = Role.Tab) { onSelect(i) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(s.label, color = if (on) Aether.Text else Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(label, color = if (on) Aether.Text else Aether.Sub, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, maxLines = 1)
                     if (on) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(Aether.Indigo))
                 }
             }
@@ -587,18 +509,18 @@ internal fun FloatingBar(
     modifier: Modifier = Modifier,
 ) {
     var layoutMenu by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(28.dp)
+    val shape = CircleShape
     Row(
         modifier.padding(bottom = 12.dp).shadow(12.dp, shape).clip(shape).background(Aether.Pill).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onSearch).padding(horizontal = 16.dp),
+            Modifier.heightIn(min = TouchSize).clip(CircleShape).clickable(onClick = onSearch).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Filled.Search, null, tint = Aether.Text, modifier = Modifier.size(iconSize(20)))
             Spacer(Modifier.width(8.dp))
-            Text("Search", color = Aether.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("Search", color = Aether.Text, fontSize = AetherText.Body, fontWeight = FontWeight.Medium)
         }
         SortMenu(sort, descending, onSort, showHidden, onToggleHidden)
         Box {
@@ -634,13 +556,20 @@ private fun SortMenu(
         }
     }
     Box {
-        Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { open = true }.padding(start = 10.dp), contentAlignment = Alignment.CenterEnd) {
-            Text(
-                "${label(sort)} ${if (descending) "↓" else "↑"}",
-                color = Aether.Sub,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
+        Box(
+            Modifier.heightIn(min = TouchSize).clickable(role = Role.Button, onClickLabel = "Change the order") { open = true }.padding(start = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                Modifier.height(36.dp).clip(CircleShape).border(1.dp, Aether.BorderHi, CircleShape).padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.SortLine, null, tint = Aether.Sub, modifier = Modifier.size(iconSize(16)))
+                Text(
+                    "${label(sort)} ${if (descending) "↓" else "↑"}", color = Aether.Text, fontSize = AetherText.Caption, fontWeight = FontWeight.Medium, maxLines = 1,
+                    modifier = Modifier.semantics { contentDescription = "Sorted by ${label(sort)}, ${if (descending) "descending" else "ascending"}" },
+                )
+            }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             SortBy.entries.forEach { s ->
@@ -682,6 +611,7 @@ private fun folderComparator(sort: SortBy, descending: Boolean): Comparator<Fold
 /** Videos split into sections by the "Group by" setting; date groups come newest first. */
 internal fun sections(videos: List<Video>, mode: String): List<Pair<String, List<Video>>> {
     if (mode == "None") return listOf("" to videos)
+    if (mode == "Season") return videos.groupBy { "Season ${it.episode?.season}" }.toList() // they come in order
     if (mode == "Folder") return videos.groupBy { it.folderName }.toList()
     return dateSections(videos, byDay = mode == "Day") { it.dateAdded }
 }
@@ -702,6 +632,7 @@ internal fun <T> dateSections(items: List<T>, byDay: Boolean, date: (T) -> Long)
 @Composable
 private fun VideoGallery(
     videos: List<Video>,
+    mode: String,
     layout: Layout,
     padding: PaddingValues,
     gapX: Dp,
@@ -709,14 +640,13 @@ private fun VideoGallery(
     barBottom: () -> Int,
     tile: @Composable (Video, Boolean) -> Unit,
 ) {
-    val mode = Settings.groupBy.value
     val groups = remember(videos, mode) { sections(videos, mode) }
     // Section title for each position in the list, headers included, to know which header to pin.
     val titleAt = remember(groups) {
         buildList { groups.forEach { (t, v) -> if (t.isNotEmpty()) add(t); repeat(v.size) { add(t) } } }
     }
     val masonry = Settings.galleryStyle.value == "Masonry" && !layout.listLike
-    val fixed = Settings.gridColumns.value
+    val fixed = columnsFor(Settings.gridColumns.value) // stays 0, for as many as fit
     val minWidth = when (layout) {
         Layout.LIST, Layout.TREE -> 400.dp
         Layout.BIG -> (Settings.tileMinWidth.value * 2).dp
@@ -777,7 +707,7 @@ private fun VideoGallery(
 @Composable
 internal fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
-        title, color = Aether.Text, fontSize = 15.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold,
+        title, color = Aether.Text, fontSize = AetherText.Body, fontFamily = titleFont, fontWeight = FontWeight.Bold,
         modifier = modifier.padding(top = 4.dp, bottom = 12.dp).semantics { heading() },
     )
 }

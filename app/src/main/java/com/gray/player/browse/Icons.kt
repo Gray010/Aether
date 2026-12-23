@@ -24,10 +24,8 @@ object AppIcons {
     )
     val BigView = icon("BigView", "M3 5h18v9H3zM3 16h18v3H3z")
     val Sort = icon("Sort", "M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z")
-    val Replay10 = icon(
-        "Replay",
-        "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
-    )
+    /** Has room inside for the number of seconds. */
+    val Replay = icon("Replay", "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z")
 
     /** Aether logo: a hexagon ring. */
     val Logo = icon("Aether", "M12 2l8.66 5v10L12 22l-8.66-5V7z M12 5.3L6.2 8.65v6.7L12 18.7l5.8-3.35v-6.7z")
@@ -75,6 +73,10 @@ object AppIcons {
     val MoveLine = line("MoveLine", "M3.5 7.5a2 2 0 0 1 2-2h3.7l2 2.5h7.3a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13.5h6M13 11l2.5 2.5L13 16")
     val SelectLine = line("SelectLine", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8.5 12.2l2.5 2.5 4.5-5")
     val TrashLine = line("TrashLine", "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5")
+    val SearchLine = line("SearchLine", "M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.8 15.8L20 20")
+    val SortLine = line("SortLine", "M4 7h16M7 12h10M10 17h4")
+    val SoundLine = line("SoundLine", "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11")
+    val HeadphonesLine = line("HeadphonesLine", "M4 14.5V13a8 8 0 0 1 16 0v1.5M4 14.5a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2zM20 14.5a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z")
     val DownLine = line("DownLine", "M6 9.5l6 6 6-6")
 
     private fun line(name: String, path: String) =

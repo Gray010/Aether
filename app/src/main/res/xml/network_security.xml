@@ -1,0 +1,10 @@
+<!-- Streams and home servers often have no encryption, so plain http stays possible for links the owner opens.
+     What Aether itself downloads (updates, subtitles) must be encrypted. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">opensubtitles.com</domain>
+    </domain-config>
+</network-security-config>

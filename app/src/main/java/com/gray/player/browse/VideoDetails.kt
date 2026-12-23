@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -35,11 +34,12 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import com.gray.player.Aether
+import com.gray.player.AetherText
 import com.gray.player.data.Video
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal typealias DetailRow = Pair<String, String>
 
@@ -155,20 +155,20 @@ internal fun DetailsBlock(video: Video, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Note(text: String) = Text(text, color = Aether.Dim, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+private fun Note(text: String) = Text(text, color = Aether.Dim, fontSize = AetherText.Caption, modifier = Modifier.padding(vertical = 8.dp))
 
 @Composable
 private fun DetailGroup(title: String, rows: List<DetailRow>) {
     if (rows.isEmpty()) return
     Text(
-        title, color = Aether.Sub, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        title, color = Aether.Sub, fontSize = AetherText.Caption, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 10.dp, bottom = 4.dp).semantics { heading() },
     )
     rows.forEach { (name, value) ->
         // Merged, so TalkBack reads "Size, 1.2 GB" as one item.
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {}) {
-            Text(name, color = Aether.Dim, fontSize = 13.sp, modifier = Modifier.width(96.dp))
-            Text(value, color = Aether.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(name, color = Aether.Dim, fontSize = AetherText.Body, modifier = Modifier.width(96.dp))
+            Text(value, color = Aether.Text, fontSize = AetherText.Body, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -179,7 +179,7 @@ private fun DetailGroup(title: String, rows: List<DetailRow>) {
 internal fun DetailsSheet(video: Video, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Aether.Card) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
-            Text(video.name, color = Aether.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(video.name, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium)
             DetailsBlock(video)
         }
     }

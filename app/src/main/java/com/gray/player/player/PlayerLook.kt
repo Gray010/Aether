@@ -1,6 +1,5 @@
 package com.gray.player.player
 
-import com.gray.player.titleFont
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,8 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,11 +52,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,11 +62,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gray.player.Aether
-import com.gray.player.R
+import com.gray.player.AetherText
+import com.gray.player.Corners
 import com.gray.player.Settings
+import com.gray.player.TouchSize
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.SeekBar
 import com.gray.player.browse.formatDuration
+import com.gray.player.titleFont
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
@@ -117,9 +118,9 @@ private val MetaColor = Color(0xFFC4C4CC)
 internal fun lookIcon(base: Int): Dp = (base * 0.7f * Settings.controlScale.value * Settings.playerIconScale.value).dp
 
 private fun lookShape(pill: Boolean = false): Shape = when (Settings.playerButtonShape.value) {
-    "Rounded" -> if (pill) RoundedCornerShape(14.dp) else RoundedCornerShape(28)
-    "Square" -> RoundedCornerShape(6.dp)
-    else -> RoundedCornerShape(50)
+    "Rounded" -> if (pill) Corners.Medium else Corners.Medium
+    "Square" -> Corners.Small
+    else -> CircleShape
 }
 
 /** The button background for the chosen style; "Bare" draws nothing behind the icon. */
@@ -140,12 +141,12 @@ internal fun Modifier.pressScale(pressed: Boolean): Modifier =
 
 /** A control in the chosen button style, drawn at ~70% of 48 dp × button size inside a tap box of at least 48 dp. */
 @Composable
-internal fun LookButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, flipX: Boolean = false, onClick: () -> Unit) {
+internal fun LookButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, flipX: Boolean = false, number: Int? = null, onClick: () -> Unit) {
     val visual = (48 * 0.7f * Settings.controlScale.value).dp
     val source = androidx.compose.runtime.remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     Box(
-        modifier.size(maxOf(48.dp, visual)).clickable(interactionSource = source, indication = null, onClick = onClick),
+        modifier.size(maxOf(TouchSize, visual)).clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(visual).pressScale(pressed).skin(), contentAlignment = Alignment.Center) {
@@ -153,6 +154,14 @@ internal fun LookButton(icon: ImageVector, label: String, modifier: Modifier = M
                 icon, label, tint = Color.White,
                 modifier = Modifier.size(lookIcon(24)).then(if (flipX) Modifier.graphicsLayer(scaleX = -1f) else Modifier),
             )
+            if (number != null) {
+                // Part of the drawing: it grows with the icon, not with the text size.
+                val inside = with(LocalDensity.current) { (lookIcon(24) * 0.3f).toSp() }
+                Text(
+                    "$number", color = Color.White, fontSize = inside, lineHeight = inside, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    modifier = Modifier.offset(y = lookIcon(24) * 0.04f).clearAndSetSemantics {},
+                )
+            }
         }
     }
 }
@@ -160,9 +169,9 @@ internal fun LookButton(icon: ImageVector, label: String, modifier: Modifier = M
 @Composable
 private fun LookTextButton(text: String, onClick: () -> Unit) {
     val h = (48 * 0.7f * Settings.controlScale.value).dp
-    Box(Modifier.height(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.height(TouchSize).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Box(Modifier.height(h).skin(pill = true).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+            Text(text, color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -177,12 +186,12 @@ private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
     val source = androidx.compose.runtime.remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     Box(
-        Modifier.defaultMinSize(48.dp, 48.dp).clickable(interactionSource = source, indication = null, onClick = onClick).pressScale(pressed),
+        Modifier.defaultMinSize(TouchSize, TouchSize).clickable(interactionSource = source, indication = null, onClick = onClick).pressScale(pressed),
         contentAlignment = Alignment.Center,
     ) {
         when (val style = Settings.playerPlayStyle.value) {
             "Pill", "Outline" -> {
-                val pillShape = RoundedCornerShape(50)
+                val pillShape = CircleShape
                 val filled = style == "Pill"
                 Row(
                     Modifier.height((44 * ps * cs).dp).clip(pillShape)
@@ -237,14 +246,14 @@ private fun metaText(positionMs: Long, durationMs: Long, speed: Float): String {
     }
 }
 
-/** Without shading, text gets its own shadow so it stays readable on bright frames. */
-private fun textShadow(): Shadow? = if (Settings.playerScrim.value == "None") Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 6f) else null
+/** Shading alone doesn't save white text from a white frame. */
+private val textShadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 6f)
 
 @Composable
 private fun TitleBlock(title: String, position: () -> Long, durationMs: Long, speed: Float, modifier: Modifier = Modifier) {
     val center = Settings.playerTitleAlign.value == "Center"
     val weight = if (Settings.playerTitleBold.value) 700 else 500
-    val shadow = textShadow()
+    val shadow = textShadow
     Column(modifier, horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
         Text(
             title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -255,14 +264,14 @@ private fun TitleBlock(title: String, position: () -> Long, durationMs: Long, sp
             ),
         )
         if (Settings.playerMeta.value != "None") {
-            Text(metaText(position(), durationMs, speed), color = MetaColor, fontSize = 13.sp, style = TextStyle(shadow = shadow))
+            Text(metaText(position(), durationMs, speed), color = MetaColor, fontSize = AetherText.Body, style = TextStyle(shadow = shadow))
         }
     }
 }
 
 @Composable
 private fun TimeText(text: String, dim: Boolean = false) =
-    Text(text, color = if (dim) Aether.Text.copy(alpha = 0.65f) else Aether.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium, style = TextStyle(shadow = textShadow()))
+    Text(text, color = if (dim) Aether.Text.copy(alpha = 0.65f) else Aether.Text, fontSize = AetherText.Caption, fontWeight = FontWeight.Medium, style = TextStyle(shadow = textShadow))
 
 /** "1:13:06 / 2:10:43" in its own scope, so the 4 Hz clock redraws only this. */
 @Composable
@@ -282,7 +291,7 @@ private fun SeekArea(position: () -> Long, durationMs: Long, onSeek: (Float) -> 
             onSeek = onSeek, onSeekEnd = onSeekEnd, modifier = m,
             color = if (Settings.playerSeekAccent.value) lookAccent else Color.White,
             height = h, label = { formatDuration((it * durationMs).toLong()) },
-            trackAlpha = Settings.playerTrack.value, thumb = Settings.playerThumb.value,
+            trackAlpha = Settings.playerTrack.value, outlined = true, thumb = Settings.playerThumb.value,
         )
     }
     when (Settings.playerTime.value) {
@@ -336,9 +345,9 @@ internal fun BoxScope.LookControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (playPos == "Left" || playPos == "Right") gap else gap * 2 + 8.dp),
         ) {
-            if (Settings.playerSkipButtons.value) LookButton(AppIcons.Replay10, "Back ${Settings.skipSeconds.value} seconds") { onSkip(false) }
+            if (Settings.playerSkipButtons.value) LookButton(AppIcons.Replay, "Back ${Settings.skipSeconds.value} seconds", number = Settings.skipSeconds.value) { onSkip(false) }
             PlayButton(playing, onPlayPause)
-            if (Settings.playerSkipButtons.value) LookButton(AppIcons.Replay10, "Forward ${Settings.skipSeconds.value} seconds", flipX = true) { onSkip(true) }
+            if (Settings.playerSkipButtons.value) LookButton(AppIcons.Replay, "Forward ${Settings.skipSeconds.value} seconds", flipX = true, number = Settings.skipSeconds.value) { onSkip(true) }
         }
     }
     val extras = @Composable {
@@ -351,7 +360,7 @@ internal fun BoxScope.LookControls(
     }
     val time = @Composable { if (combined) CombinedTime(position, durationMs) }
 
-    // Top: back, title, then extras (if on top), full screen, more and engine.
+    // Top: back, title, then extras (if on top), full screen and the menu.
     Row(
         Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = edge, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -366,7 +375,6 @@ internal fun BoxScope.LookControls(
             LookButton(if (inline) AppIcons.Fullscreen else AppIcons.FullscreenExit, if (inline) "Full screen" else "Exit full screen", onClick = onFullscreen)
         }
         LookButton(AppIcons.MoreVert, "More") { onMenu("more") }
-        LookButton(AppIcons.Settings, "Engine settings") { onMenu("engine") }
     }
 
     if (playPos == "Middle") Box(Modifier.align(Alignment.Center)) { transport() }
@@ -387,7 +395,7 @@ internal fun BoxScope.LookControls(
             "Right" -> Row(verticalAlignment = Alignment.CenterVertically) {
                 time(); Spacer(Modifier.weight(1f)); if (extrasHere) extras(); Spacer(Modifier.width(8.dp)); transport()
             }
-            "Middle" -> if (combined || extrasHere) Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            "Middle" -> if (combined || extrasHere) Row(Modifier.heightIn(min = TouchSize), verticalAlignment = Alignment.CenterVertically) {
                 time(); Spacer(Modifier.weight(1f)); if (extrasHere) extras()
             }
             else -> BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -398,7 +406,7 @@ internal fun BoxScope.LookControls(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { time(); Spacer(Modifier.weight(1f)); extras() }
                     }
                 } else {
-                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = TouchSize), contentAlignment = Alignment.Center) {
                         Box(Modifier.align(Alignment.CenterStart)) { time() }
                         transport()
                         if (extrasHere) Box(Modifier.align(Alignment.CenterEnd)) { extras() }
@@ -420,9 +428,9 @@ internal fun BoxScope.LookMenu(onDismiss: () -> Unit, content: @Composable Colum
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val panel = when (style) {
             "Sheet" -> Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth()
-                .heightIn(max = maxHeight * 0.75f).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .heightIn(max = maxHeight * 0.75f).clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             "Side" -> Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
-                .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
+                .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
             else -> {
                 val r = when (Settings.playerButtonShape.value) { "Rounded" -> 14.dp; "Square" -> 6.dp; else -> 18.dp }
                 Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 12.dp).widthIn(min = 220.dp, max = 340.dp)
@@ -436,7 +444,7 @@ internal fun BoxScope.LookMenu(onDismiss: () -> Unit, content: @Composable Colum
                 .padding(horizontal = if (style == "Card") 8.dp else 12.dp, vertical = if (style == "Side") 18.dp else 8.dp),
         ) {
             if (style == "Sheet") {
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 10.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f)))
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 10.dp).size(36.dp, 4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)))
             }
             content()
         }
@@ -446,7 +454,7 @@ internal fun BoxScope.LookMenu(onDismiss: () -> Unit, content: @Composable Colum
 @Composable
 internal fun MenuHeader(text: String) {
     val font = titleFont
-    Text(text, color = Color(0xFF9A9AA3), fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = font, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp))
+    Text(text, color = Color(0xFF9A9AA3), fontSize = AetherText.Body, fontWeight = FontWeight.Bold, fontFamily = font, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp))
 }
 
 @Composable
@@ -457,7 +465,7 @@ internal fun MenuDivider() = Box(Modifier.padding(vertical = 6.dp, horizontal = 
 internal fun MenuItem(text: String, icon: ImageVector? = null, checked: Boolean? = null, value: String? = null, onClick: () -> Unit) {
     val on = checked == true
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = TouchSize).clip(Corners.Medium).clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -465,8 +473,8 @@ internal fun MenuItem(text: String, icon: ImageVector? = null, checked: Boolean?
             checked != null -> Box(Modifier.size(22.dp)) { if (on) Icon(Icons.Filled.Check, null, tint = lookAccent, modifier = Modifier.size(20.dp)) }
             icon != null -> Icon(icon, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
         }
-        Text(text, color = if (on) lookAccent else Color(0xFFECECEF), fontSize = 15.sp, modifier = Modifier.weight(1f))
-        if (value != null) Text(value, color = Color(0xFF9A9AA3), fontSize = 14.sp)
+        Text(text, color = if (on) lookAccent else Color(0xFFECECEF), fontSize = AetherText.Body, modifier = Modifier.weight(1f))
+        if (value != null) Text(value, color = Color(0xFF9A9AA3), fontSize = AetherText.Body)
     }
 }
 
@@ -482,11 +490,11 @@ internal fun MenuChips(labels: List<String>, selected: Int, onPick: (Int) -> Uni
         labels.forEachIndexed { i, label ->
             val on = i == selected
             Box(
-                Modifier.heightIn(min = 36.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(50))
+                Modifier.heightIn(min = 40.dp).widthIn(min = TouchSize).clip(CircleShape)
                     .background(if (on) lookAccent else Color.White.copy(alpha = 0.08f))
                     .clickable { onPick(i) }.padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = if (on) Ink else Color(0xFFECECEF), fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+            ) { Text(label, color = if (on) Ink else Color(0xFFECECEF), fontSize = AetherText.Body, fontWeight = FontWeight.Medium) }
         }
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,37 +37,33 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import com.gray.player.player.LookControls
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.gray.player.Aether
 import com.gray.player.AetherNavBar
+import com.gray.player.AetherText
+import com.gray.player.Corners
 import com.gray.player.Settings
 import com.gray.player.Tab
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import com.gray.player.browse.SectionHeader
-import com.gray.player.browse.sections
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.Chip
 import com.gray.player.browse.ChipRow
-import com.gray.player.browse.FolderArt
-import com.gray.player.browse.FolderRow
 import com.gray.player.browse.FolderTile
 import com.gray.player.browse.ScopeTabs
 import com.gray.player.browse.ScreenHeader
 import com.gray.player.browse.SearchField
+import com.gray.player.browse.SectionHeader
 import com.gray.player.browse.StorageMeter
 import com.gray.player.browse.Thumbnail
 import com.gray.player.browse.VideoRow
 import com.gray.player.browse.VideoTile
+import com.gray.player.browse.sections
 import com.gray.player.data.Folder
 import com.gray.player.data.Layout
 import com.gray.player.data.Progress
@@ -74,6 +72,7 @@ import com.gray.player.home.HomeData
 import com.gray.player.home.continueSection
 import com.gray.player.home.folderSection
 import com.gray.player.home.recentSection
+import com.gray.player.player.LookControls
 
 /** What part of the app a knob changes; the preview pane draws that part live. */
 enum class Preview { Tile, TilePart, TileWatched, Grid, Folder, Nav, Header, Chips, Storage, Accent, Scope, Search, Continue, Recent, Folders, Looks, Pages, Sheet, Display, Tree, Group, Sticky, Player }
@@ -88,10 +87,10 @@ fun SettingRow(title: String, value: String?, control: @Composable () -> Unit, i
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Inline rows keep the subtitle beside the switch, so the switch stays centred on both lines.
             Column(Modifier.weight(1f)) {
-                Text(title, color = Aether.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                if (subtitle != null) Text(subtitle, color = Aether.Dim, fontSize = 12.sp)
+                Text(title, color = Aether.Text, fontSize = AetherText.Body, fontWeight = FontWeight.Medium)
+                if (subtitle != null) Text(subtitle, color = Aether.Dim, fontSize = AetherText.Caption)
             }
-            if (value != null) Text(value, color = Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (value != null) Text(value, color = Aether.Sub, fontSize = AetherText.Body, fontWeight = FontWeight.Medium)
             if (inline) control()
         }
         if (!inline) control()
@@ -101,7 +100,7 @@ fun SettingRow(title: String, value: String?, control: @Composable () -> Unit, i
 /** The one preview of the Settings screen: only to look at, so it takes no taps and TalkBack skips it. */
 @Composable
 internal fun PreviewPane(kind: Preview, modifier: Modifier) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = Corners.Large
     Box(
         modifier.clip(shape).background(Aether.Oled).border(1.dp, Aether.BorderHi, shape).clearAndSetSemantics {}
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } },
@@ -125,7 +124,7 @@ fun KnobPreview(kind: Preview) {
         Preview.Storage -> Mini(300, 200) { StorageMeter(23, 8, Modifier.padding(top = 8.dp)) }
         Preview.Accent -> Mini(170, 113) { AccentSample() }
         Preview.Scope -> Mini(360, 240) {
-            if (Settings.scopeStyle.value == "Tabs") ScopeTabs(1) {} else ChipRow(listOf("Folders", "All", "Favorites", "Network"), 1, Modifier.padding(8.dp)) {}
+            if (Settings.scopeStyle.value == "Tabs") ScopeTabs(listOf("Folders", "All", "Favorites", "Network"), 1) {} else ChipRow(listOf("Folders", "All", "Favorites", "Network"), 1, Modifier.padding(8.dp)) {}
         }
         Preview.Search -> Mini(360, 240) {
             Box(Modifier.padding(12.dp)) {
@@ -153,9 +152,9 @@ fun KnobPreview(kind: Preview) {
             Column(Modifier.padding(8.dp)) {
                 listOf("Movies" to 0, "2024" to 1, "Trips" to 2, "Music videos" to 0).forEach { (name, level) ->
                     Row(Modifier.padding(start = (Settings.treeIndent.value * level).dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(AppIcons.Folder, null, tint = Aether.folderColor(name), modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.Folder, null, tint = Aether.Sub, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(name, color = Aether.Text, fontSize = 14.sp)
+                        Text(name, color = Aether.Text, fontSize = AetherText.Body)
                     }
                 }
             }
@@ -253,7 +252,7 @@ private fun AccentSample() {
         Box(Modifier.size(40.dp).clip(CircleShape).background(Aether.Indigo), contentAlignment = Alignment.Center) {
             Icon(AppIcons.Play, null, tint = Aether.Oled, modifier = Modifier.size(24.dp))
         }
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Aether.Hover)) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Aether.Hover)) {
             Box(Modifier.fillMaxSize().fillMaxWidth(0.6f).background(Aether.Indigo))
         }
     }
