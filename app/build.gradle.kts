@@ -15,7 +15,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "2.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        versionName = "2.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
     }
 
     // One APK per processor type: mpv and FFmpeg take some 30 MB for each. x86_64 is for emulators and Chromebooks.

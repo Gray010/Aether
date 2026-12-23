@@ -79,8 +79,8 @@ jobs:
           name: aether-${{ github.run_number }}
       - run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then
-            gh release create "v2.0.${GITHUB_RUN_NUMBER}" aether-*.apk --latest --target "$GITHUB_SHA" \
-              --title "Aether 2.0.${GITHUB_RUN_NUMBER}" \
+            gh release create "v2.1.${GITHUB_RUN_NUMBER}" aether-*.apk --latest --target "$GITHUB_SHA" \
+              --title "Aether 2.1.${GITHUB_RUN_NUMBER}" \
               --notes "Install aether-${GITHUB_RUN_NUMBER}.apk on your phone; it updates the previous version in place. armeabi-v7a is for old 32-bit phones, x86_64 for emulators and Chromebooks."
           else
             tag="preview-${GITHUB_REF_NAME//\//-}"
