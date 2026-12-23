@@ -55,7 +55,7 @@ clip() { # name, codecs...
   ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=25:duration=90 -f lavfi -i sine=440:duration=90 -f lavfi -i sine=880:duration=90 -i "$out/subs.srt" \
     -map 0 -map 1 -map 2 "$@" "$out/$name" && adb push "$out/$name" "/sdcard/Movies/$name" > /dev/null
 }
-printf '1\n00:00:00,100 --> 00:01:29,000\nHello subtitles\n' > "$out/subs.srt"
+printf '1\n00:00:00,100 --> 00:01:29,000\nHello there\n' > "$out/subs.srt"
 h264=(-map 3 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -c:s srt -metadata:s:a:0 language=eng -metadata:s:a:1 title=Commentary)
 adb shell mkdir -p /sdcard/Movies/.Secret
 clip The.Show.S01E01.mkv "${h264[@]}"
@@ -103,7 +103,16 @@ tap Files; tap Series; tap "The Show"; expect "seasons" "Season 1"; shot series
 
 # --- Player: guide once, tracks, boost, sync (which moves to mpv), subtitles
 tap "S1 E1"; sleep 2; expect "gesture guide" "Got it"; shot guide; tap "Got it"; sleep 2
-pause_shown() { adb shell input keyevent MEDIA_PAUSE; sleep 1; dump; [ -n "$(find_ui More)" ] || { adb shell input tap 400 400; sleep 1; }; }
+# An empty reading says nothing about the controls, and a tap on visible controls would hide them.
+pause_shown() {
+  adb shell input keyevent MEDIA_PAUSE; sleep 1
+  for _ in 1 2 3 4 5; do
+    dump
+    [ -n "$(find_ui More)" ] && return
+    [ -s "$out/ui.xml" ] && adb shell input tap 400 400
+    sleep 1
+  done
+}
 pause_shown; shot player
 tap More; in_menu Sound; expect "sound tracks" "Commentary"; tap Commentary
 tap More; in_menu Sound; in_menu "200%"; in_menu "0.1 s later"; sleep 3
