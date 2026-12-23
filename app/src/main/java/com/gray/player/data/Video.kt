@@ -50,3 +50,9 @@ data class Folder(
     /** The folder this one sits in, e.g. "Movies" for Movies/Trips/; top-level folders sit in storage. */
     val parent: String get() = path.trim('/').split('/').dropLast(1).lastOrNull()?.takeIf { it.isNotBlank() } ?: "Internal storage"
 }
+
+private val videoExtensions = setOf(
+    "mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "m2ts", "mts", "wmv", "flv", "3gp", "mpg", "mpeg", "vob", "ogv", "rm", "rmvb",
+)
+
+fun isVideoFile(name: String) = name.substringAfterLast('.', "").lowercase() in videoExtensions

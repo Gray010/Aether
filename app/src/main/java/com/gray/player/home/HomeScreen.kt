@@ -1,5 +1,6 @@
 package com.gray.player.home
 
+import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -102,6 +103,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Aether.Indigo) }
         return
     }
+    ReportDrawn() // logcat then shows "Fully drawn" with the time the library took to appear
     val visible = remember(all, hidden) { all.filter { it.folderId !in hidden } }
     val added = remember(visible) { visible.sortedByDescending { it.dateAdded }.take(12) }
     val spaces = remember(visible) { visible.toFolders().sortedByDescending { it.latest.dateAdded } }

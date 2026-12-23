@@ -107,10 +107,4 @@ object SmbBridge {
         "avi" -> "video/x-msvideo"
         else -> "application/octet-stream"
     }
-
-    private val videoExtensions = setOf(
-        "mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "m2ts", "mts", "wmv", "flv", "3gp", "mpg", "mpeg", "vob", "ogv", "rm", "rmvb",
-    )
-
-    fun isVideo(name: String) = name.substringAfterLast('.', "").lowercase() in videoExtensions
 }

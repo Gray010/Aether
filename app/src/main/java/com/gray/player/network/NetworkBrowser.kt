@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
 import com.gray.player.LocalBarSpace
 import com.gray.player.browse.AppIcons
+import com.gray.player.data.isVideoFile
 import com.gray.player.iconSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -137,7 +138,7 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, 
             null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { CircularProgressIndicator(color = Aether.Indigo) } }
             else -> r.fold(
                 onSuccess = { found ->
-                    val shown = found.filter { it.folder || SmbBridge.isVideo(it.name) }
+                    val shown = found.filter { it.folder || isVideoFile(it.name) }
                     if (shown.isEmpty()) item { Text("No folders or videos here", color = Aether.Dim, modifier = Modifier.padding(16.dp)) }
                     items(shown, key = { it.path }) { e ->
                         Row(
