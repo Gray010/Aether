@@ -1,48 +1,126 @@
 #!/usr/bin/env bash
-# Installs an APK on the connected emulator, plays a video through both engines and measures cold starts.
-# Usage: tools/device-check.sh app.apk   (needs adb and ffmpeg; results land in device-check/)
-set -euo pipefail
+# Installs an APK on the connected emulator, uses its main features by tapping through them, and measures cold starts.
+# Usage: tools/device-check.sh app.apk   (needs adb, ffmpeg and python3; screenshots land in device-check/)
+set -uo pipefail
 apk="$1"; app=com.gray.player.debug; out=device-check
 limit=3000 # ms, median cold start; an emulator without a graphics card is several times slower than a phone
 mkdir -p "$out"
+failed=0
 
-ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=30:duration=30 -f lavfi -i sine=duration=30 \
-  -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "$out/clip.mp4"
-# MPEG-4 part 2 with AC-3 in AVI: Android has no decoder for it, so this one ends up in mpv.
-ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=25:duration=30 -f lavfi -i sine=duration=30 \
-  -c:v msmpeg4 -c:a ac3 "$out/old.avi"
-
-adb install -r -g "$apk"
-adb shell mkdir -p /sdcard/Movies
-adb push "$out/clip.mp4" "$out/old.avi" /sdcard/Movies/
-adb shell content call --uri content://media --method scan_volume --arg external_primary
-adb logcat -c
-
-alive() { # what
-  if [ -z "$(adb shell pidof "$app")" ] || adb logcat -d | grep -q "FATAL EXCEPTION\|Fatal signal.*gray"; then
-    adb logcat -d > "$out/logcat.txt"; echo "Crashed: $1"; grep -A15 "FATAL EXCEPTION\|Fatal signal" "$out/logcat.txt" || true; exit 1
-  fi
-  adb exec-out screencap -p > "$out/$1.png"
+shot() { adb exec-out screencap -p > "$out/$1.png"; }
+say() { echo "::notice title=$1::$2"; }
+bad() { echo "::error title=$1::$2"; shot "failed-${1// /-}"; failed=1; }
+dump() { for _ in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && break; sleep 1; done; adb exec-out cat /sdcard/ui.xml > "$out/ui.xml"; }
+# Prints the middle of the first element whose text or description contains $1.
+find_ui() {
+  python3 - "$out/ui.xml" "$1" <<'P'
+import re, sys, html
+for m in re.finditer(r'<node [^>]*>', open(sys.argv[1], encoding='utf-8', errors='replace').read()):
+    get = lambda k: html.unescape((re.search(' ' + k + r'="([^"]*)"', m[0]) or [0, ''])[1])
+    if sys.argv[2] in get('text') or sys.argv[2] in get('content-desc'):
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', get('bounds')))
+        if x2 > x1 and y2 > y1: print((x1 + x2) // 2, (y1 + y2) // 2); break
+P
 }
+sees() { for _ in 1 2 3 4 5; do dump; [ -n "$(find_ui "$1")" ] && return 0; sleep 1; done; return 1; }
+expect() { if sees "$2"; then echo "ok: $1"; else bad "$1" "Didn't find \"$2\" on the screen"; fi; }
+tap() { if sees "$1"; then adb shell input tap $(find_ui "$1"); sleep 1; else bad "tap $1" "Didn't find \"$1\" on the screen"; fi; }
+hold() { if sees "$1"; then p=$(find_ui "$1"); adb shell input swipe $p $p 900; sleep 1; else bad "hold $1" "Didn't find \"$1\" on the screen"; fi; }
+start() { adb shell am start -W -n "$app/com.gray.player.MainActivity" | tr -d '\r' | sed -n 's/^TotalTime: //p'; }
+fresh() { adb shell am force-stop "$app"; sleep 1; start > /dev/null; sleep 2; }
+state() { adb shell dumpsys media_session | grep -A14 "Aether" | grep -m1 -o "state=PlaybackState {state=[A-Z0-9()]*" | sed 's/.*state=//'; }
 
+clip() { # name, codecs...
+  local name="$1"; shift
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=25:duration=90 -f lavfi -i sine=440:duration=90 -f lavfi -i sine=880:duration=90 -i "$out/subs.srt" \
+    -map 0 -map 1 -map 2 "$@" "$out/$name" && adb push "$out/$name" "/sdcard/Movies/$name" > /dev/null
+}
+printf '1\n00:00:00,100 --> 00:01:29,000\nHello subtitles\n' > "$out/subs.srt"
+h264=(-map 3 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -c:s srt -metadata:s:a:0 language=eng -metadata:s:a:1 title=Commentary)
+adb shell mkdir -p /sdcard/Movies/.Secret
+clip The.Show.S01E01.mkv "${h264[@]}"
+clip The.Show.S01E02.mkv "${h264[@]}"
+# MPEG-4 v3 with AC-3 in AVI: Android has no decoder for it, so this one ends up in mpv.
+clip old.avi -c:v msmpeg4 -c:a ac3
+adb push "$out/The.Show.S01E01.mkv" /sdcard/Movies/.Secret/Hidden.mkv > /dev/null
+adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
+
+# --- Access: refused twice, Android stops asking; the app must then lead to Android's settings and notice the change.
+adb install -r "$apk" || exit 1
+adb logcat -c
+start > /dev/null; sleep 2
+dump; for _ in 1 2; do
+  p=$(find_ui "Don’t allow"); [ -z "$p" ] && p=$(find_ui "Don't allow"); [ -z "$p" ] && p=$(find_ui "t allow")
+  [ -n "$p" ] && adb shell input tap $p; sleep 2; dump; [ -n "$(find_ui "Open settings")" ] && break
+  q=$(find_ui "Allow"); [ -z "$(find_ui "t allow")" ] && [ -n "$q" ] && { tap Allow; sleep 1; dump; }
+done
+shot access
+expect "refused access" "Open settings"
+tap "Open settings"; sleep 2
+adb shell pm grant "$app" android.permission.READ_MEDIA_VIDEO
+adb shell input keyevent BACK; sleep 2
+adb shell pidof "$app" > /dev/null || start > /dev/null
+expect "access noticed on return" "Recently added"
+shot home
+
+# --- Cold start
 times=()
-for _ in 1 2 3 4 5; do
-  adb shell am force-stop "$app"; sleep 1
-  times+=("$(adb shell am start -W -n "$app/com.gray.player.MainActivity" | tr -d '\r' | sed -n 's/^TotalTime: //p')")
-  sleep 2
-done
-alive home
-
-for f in clip.mp4 old.avi; do
-  id=$(adb shell content query --uri content://media/external/video/media --projection _id --where "\"_display_name='$f'\"" | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p')
-  adb shell am start -W -a android.intent.action.VIEW -t video/* -d "content://media/external/video/media/$id" --grant-read-uri-permission -n "$app/com.gray.player.player.PlayerActivity"
-  sleep 8
-  alive "play-${f%.*}"
-  adb shell input keyevent BACK; sleep 1
-done
-
-if adb logcat -d -s mpv | grep "Refused option"; then echo "This libmpv no longer knows these options"; exit 1; fi
-
+for _ in 1 2 3 4 5; do adb shell am force-stop "$app"; sleep 1; times+=("$(start)"); sleep 2; done
 median=$(printf '%s\n' "${times[@]}" | sort -n | sed -n 3p)
-echo "::notice title=Cold start::${times[*]} ms, median $median ms (limit $limit)"
-[ "$median" -le "$limit" ]
+say "Cold start" "${times[*]} ms, median $median ms (limit $limit)"
+[ "$median" -le "$limit" ] || bad "Cold start" "median $median ms"
+
+# --- The Player tab waits for a tap, and looking at it leaves no trace
+tap Player; sleep 3
+s=$(state); case "$s" in *PLAYING*|3) bad "Player tab" "plays by itself: $s";; *) echo "ok: Player tab waits";; esac
+fresh; dump; [ -n "$(find_ui "Continue")" ] && bad "Player tab" "opening it put a video under Continue watching"
+
+# --- Long-press on Home, series, episode names
+hold "S1 E1"; expect "menu on Home" "Details"; shot preview; adb shell input keyevent BACK; sleep 1
+tap Files; tap Series; tap "The Show"; expect "seasons" "Season 1"; shot series
+
+# --- Player: guide once, tracks, boost, sync (which moves to mpv), subtitles
+tap "S1 E1"; sleep 2; expect "gesture guide" "Got it"; shot guide; tap "Got it"; sleep 2
+pause_shown() { adb shell input keyevent MEDIA_PAUSE; sleep 1; dump; [ -n "$(find_ui More)" ] || { adb shell input tap 400 400; sleep 1; }; }
+pause_shown; shot player
+tap More; tap Sound; expect "sound tracks" "Commentary"; tap Commentary
+tap More; tap Sound; tap "200%"; tap "0.1 s later"; sleep 3
+expect "sound sync" "0.1 s later"; shot sync
+adb shell input keyevent BACK; sleep 1
+s=$(state); case "$s" in *PLAYING*|3) bad "sync" "a paused video started playing";; esac
+fresh; tap Files; tap Series; tap "The Show"; tap "S1 E2"; sleep 3; pause_shown
+tap More; tap Subtitles; expect "online subtitles" "Find online"; shot subtitles
+
+# --- Background play
+fresh; tap Files; tap Series; tap "The Show"; tap "S1 E1"; sleep 3; pause_shown; tap More; tap "Play in the background"
+adb shell input keyevent BACK; adb shell input keyevent BACK; sleep 1
+fresh; tap Files; tap Series; tap "The Show"; tap "S1 E1"; sleep 5
+adb shell input keyevent HOME; sleep 4
+adb shell dumpsys activity services "$app" | grep -q "isForeground=true" && echo "ok: background service" || bad "Background play" "no foreground service"
+s=$(state); case "$s" in *PLAYING*|3) echo "ok: plays on";; *) bad "Background play" "state is $s";; esac
+adb shell input keyevent MEDIA_PAUSE; sleep 1
+s=$(state); case "$s" in *PAUSED*|2) echo "ok: pauses from outside";; *) bad "Background play" "the pause button left it at $s";; esac
+start > /dev/null; sleep 2; shot back
+adb shell dumpsys activity services "$app" | grep -q "isForeground=true" && bad "Background play" "the service stays after coming back"
+
+# --- Hidden videos
+adb shell appops set "$app" MANAGE_EXTERNAL_STORAGE allow
+fresh; tap Settings; shot settings
+
+# --- mpv
+id=$(adb shell content query --uri content://media/external/video/media --projection _id --where "\"_display_name='old.avi'\"" | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p')
+adb shell am start -W -a android.intent.action.VIEW -t 'video/*' -d "content://media/external/video/media/$id" --grant-read-uri-permission -n "$app/com.gray.player.player.PlayerActivity" > /dev/null
+sleep 8; shot mpv
+s=$(state); case "$s" in *PLAYING*|3) echo "ok: mpv plays";; *) bad "mpv" "state is $s";; esac
+adb shell input keyevent BACK; sleep 1
+
+# --- A tablet lying down
+adb shell wm size 1600x1000; adb shell wm density 213; fresh; shot wide; tap Files; shot wide-files; adb shell wm size reset; adb shell wm density reset
+
+adb logcat -d > "$out/logcat.txt"
+if grep -q "FATAL EXCEPTION\|Fatal signal.*gray\|ANR in $app" "$out/logcat.txt"; then
+  bad "Crash" "$(grep -A8 "FATAL EXCEPTION\|Fatal signal.*gray\|ANR in $app" "$out/logcat.txt" | cut -c32-200 | head -9 | tr '\n' '~' | sed 's/~/%0A/g')"
+fi
+r=$(grep "Refused option" "$out/logcat.txt" | sed 's/.*Refused option //' | sort -u | tr '\n' ' ')
+[ -n "$r" ] && bad "mpv options" "This libmpv no longer knows: $r"
+exit $failed
