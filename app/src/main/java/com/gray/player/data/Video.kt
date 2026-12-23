@@ -20,20 +20,22 @@ data class Video(
     val key: String get() = uri.toString()
 
     /** Short quality label, e.g. "4K", "1080p"; null when the size is unknown. */
-    val quality: String?
-        get() {
-            val p = minOf(width, height)
-            return when {
-                p <= 0 -> null
-                p >= 4000 -> "8K"
-                p >= 2000 -> "4K"
-                p >= 1400 -> "1440p"
-                p >= 1000 -> "1080p"
-                p >= 700 -> "720p"
-                p >= 460 -> "480p"
-                else -> "${p}p"
-            }
-        }
+    val quality: String? get() = qualityOf(width, height)
+}
+
+/** Widescreen films have their black bars cut off (3840 × 1608 is still 4K), so a landscape video also counts by its width. */
+internal fun qualityOf(width: Int, height: Int): String? {
+    val p = if (width > height) maxOf(height, width * 9 / 16) else width
+    return when {
+        p <= 0 -> null
+        p >= 4000 -> "8K"
+        p >= 2000 -> "4K"
+        p >= 1430 -> "1440p" // just above a 21:9 phone recording (2520 × 1080)
+        p >= 1000 -> "1080p"
+        p >= 700 -> "720p"
+        p >= 460 -> "480p"
+        else -> "${p}p"
+    }
 }
 
 data class Folder(

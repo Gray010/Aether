@@ -278,7 +278,7 @@ internal fun LookPicker(active: String, onPick: (Look) -> Unit) {
             ) {
                 LookMini(look, Modifier.fillMaxWidth().height(116.dp))
                 Text(look.name, color = Aether.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
-                Text(look.blurb, color = Aether.Dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(look.blurb, color = Aether.Dim, fontSize = 12.sp, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
     }

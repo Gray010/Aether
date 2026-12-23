@@ -141,8 +141,8 @@ private fun Rows.lookRows(actions: Actions) {
         Column {
             val active = Settings.look.value
             LookPicker(active, actions.onLook)
-            Text(
-                Looks.all.firstOrNull { it.name == active }?.blurb ?: "Custom: your own mix. Pick a look to start over.",
+            if (active == "Custom") Text(
+                "Custom: your own mix. Pick a look to start over.",
                 color = Aether.Dim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
