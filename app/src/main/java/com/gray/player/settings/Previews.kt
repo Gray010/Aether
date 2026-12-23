@@ -76,7 +76,7 @@ import com.gray.player.home.folderSection
 import com.gray.player.home.recentSection
 
 /** What part of the app a knob changes; the preview pane draws that part live. */
-enum class Preview { Tile, TilePart, TileWatched, Grid, Folder, Nav, Header, Chips, Storage, Accent, Scope, Search, Continue, Recent, Folders, Looks, Pages, Sheet, Display, Tree, Group, Sticky, Player }
+enum class Preview { Tile, TilePart, TileWatched, Grid, Folder, Nav, Header, Chips, Storage, Accent, Scope, Search, Continue, Recent, Folders, Sheet, Display, Tree, Group, Sticky, Player }
 
 /** The Files layout, so the grid preview follows the layout the Files tab is using. */
 val LocalFilesLayout = compositionLocalOf { Layout.GRID }
@@ -136,8 +136,6 @@ fun KnobPreview(kind: Preview) {
         Preview.Continue -> Mini(360, 240) { HomeSample { continueSection(it) } }
         Preview.Recent -> Mini(360, 240) { HomeSample { recentSection(it) } }
         Preview.Folders -> Mini(360, 240) { HomeSample { folderSection(it) } }
-        Preview.Looks -> Mini(360, 240) { LookPicker(Settings.look.value, onPick = {}) }
-        Preview.Pages -> Mini(360, 240) { LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) { if (Settings.settingsStyle.value == "Tiles") categoryTiles(categories.take(4)) {} else item { PagesSample() } } }
         Preview.Display -> {
             // The screen is already scaled by Display size, so draw the sample at the unscaled density and
             // give only its content the chosen scale: the window stays put and the content visibly grows or shrinks.
@@ -213,16 +211,6 @@ private fun Mini(width: Int, height: Int, content: @Composable () -> Unit) {
 @Composable
 private fun Tile(video: Video, progress: Progress?) {
     VideoTile(video, progress, null, onClick = {}, onMore = {}, modifier = Modifier.padding(5.dp), original = Settings.galleryStyle.value == "Masonry")
-}
-
-@Composable
-private fun PagesSample() = Column {
-    if (Settings.settingsStyle.value == "Grouped") {
-        Section("Quick")
-        Toggle("Hold for faster speed", null, Settings.gestureHold)
-    }
-    Section("Appearance")
-    Swatches("Accent", Settings.accent)
 }
 
 @Composable

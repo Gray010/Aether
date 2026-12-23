@@ -141,7 +141,7 @@ fun PlayerScreen(
     inline: Boolean = false,
     onFullscreen: (() -> Unit)? = null,
 ) {
-    CompositionLocalProvider(LocalVideoAccent provides videoAccent(controller.uri, chosenAccent)) {
+    CompositionLocalProvider(LocalVideoAccent provides videoAccent(controller.uri, player = true)) {
         PlayerContent(controller, engine, onVideoSize, onRotate, onBack, inline, onFullscreen)
     }
 }

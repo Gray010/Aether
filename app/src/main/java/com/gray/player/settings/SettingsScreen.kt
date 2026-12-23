@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,10 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import com.gray.player.browse.ChipRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -44,22 +40,26 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,19 +74,18 @@ import com.gray.player.Settings
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.CollapsingHeader
 import com.gray.player.browse.ScreenHeader
+import com.gray.player.browse.SearchField
 import com.gray.player.browse.SeekBar
 import com.gray.player.data.Layout
-import com.gray.player.data.SortBy
 import com.gray.player.data.Store
 import com.gray.player.data.Video
 import com.gray.player.iconSize
-import com.gray.player.player.Decoder
-import com.gray.player.player.EngineKind
-import com.gray.player.player.PlayerLook
-import com.gray.player.titleFont
 import kotlin.math.roundToInt
 
-/** Every option in four sections, under (in landscape: beside) one preview that follows the row you last touched. */
+private const val RESET = "Reset all settings"
+private const val RESET_HINT = "Back to the defaults"
+
+/** A front page of six pages and a search over all their rows; a page keeps a live preview above (in landscape: beside) it. */
 @Composable
 fun SettingsScreen(store: Store, videos: List<Video>) {
     LaunchedEffect(videos) { previewVideos = videos.sortedByDescending { it.dateAdded }.take(4) }
@@ -94,64 +93,77 @@ fun SettingsScreen(store: Store, videos: List<Video>) {
     val layout by store.layout.collectAsStateWithLifecycle()
     val sort by store.sort.collectAsStateWithLifecycle()
     var confirmReset by remember { mutableStateOf(false) }
-
-    var section by rememberSaveable { mutableIntStateOf(0) }
-    // With "Tiles", a section is a set of tiles and [page] is the one that is open.
+    var query by rememberSaveable { mutableStateOf("") }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = page != null) { page = null }
-    val inSection = categories.filter { it.section == section }
-    val open = inSection.firstOrNull { it.id == page }
-    val tiles = Settings.settingsStyle.value == "Tiles" && open == null
+    var unfolded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
 
-    val start = if (open != null) open.preview else inSection.firstNotNullOfOrNull { it.preview }
-    var preview by remember(section, page) { mutableStateOf(start) }
+    val actions = remember(store) {
+        Actions(
+            sort = { sort },
+            layout = { layout },
+            onSort = store::setSort,
+            onLayout = store::setLayout,
+            onLook = { Looks.apply(it, store) },
+            onForget = {
+                store.clearLearned()
+                Toast.makeText(context, "Auto memory cleared", Toast.LENGTH_SHORT).show()
+            },
+            onRebuild = {
+                coil3.SingletonImageLoader.get(context).let { it.memoryCache?.clear(); it.diskCache?.clear() }
+                Toast.makeText(context, "Thumbnails will reload", Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+    // Only rebuilt when a setting that adds or removes a row changes.
+    val book by remember(actions) { derivedStateOf { pages(actions).map { it to Rows().apply(it.rows).list } } }
+    val open = book.firstOrNull { it.first.id == page }
+
+    // The later handler wins: a page closes first, then the query clears.
+    BackHandler(enabled = query.isNotEmpty()) { query = "" }
+    BackHandler(enabled = open != null) { page = null }
+
+    var preview by remember(page) { mutableStateOf(open?.first?.preview) }
     val pane = @Composable { modifier: Modifier -> preview?.let { PreviewPane(it, modifier) } }
     val window = LocalWindowInfo.current.containerSize
     val wide = window.width > window.height
     val screenHeight = with(LocalDensity.current) { window.height.toDp() }
-
-    fun LazyListScope.itemsOf(id: String) = when (id) {
-        "playback" -> playbackItems()
-        "controls" -> controlsItems()
-        "look" -> lookItems()
-        "gestures" -> gestureItems()
-        "subtitles" -> subtitleItems()
-        "library" -> libraryItems(sort, store)
-        "home" -> homeKnobs()
-        "gallery" -> galleryItems(context, store, layout)
-        "appearance" -> appearanceItems()
-        "advanced" -> settingsScreenKnobs()
-        else -> resetItems(context, store) { confirmReset = true }
-    }
+    val front = rememberLazyListState()
+    val results = rememberLazyListState()
+    LaunchedEffect(query) { results.scrollToItem(0) }
 
     CompositionLocalProvider(LocalFilesLayout provides layout, LocalPreviewFocus provides { preview = it }) {
         Row(Modifier.fillMaxSize()) {
             if (wide) pane(Modifier.weight(0.7f).fillMaxHeight().padding(start = 16.dp, top = 12.dp, bottom = 12.dp + LocalBarSpace.current))
             Box(Modifier.weight(1f)) {
+                val title = open?.first?.title ?: "Settings"
                 CollapsingHeader(
-                    open?.title ?: "Settings",
-                    key = section to page,
-                    header = {
-                        ScreenHeader(open?.title ?: "Settings", Icons.Filled.SettingsIcon, onBack = if (open != null) ({ page = null }) else null)
-                    },
+                    title,
+                    key = page,
+                    header = { ScreenHeader(title, Icons.Filled.SettingsIcon, onBack = if (open != null) ({ page = null }) else null) },
                     pinned = {
-                        ChipRow(sectionNames, section, Modifier.padding(horizontal = 16.dp)) { section = it; page = null }
-                        if (!wide) pane(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp).fillMaxWidth().height((screenHeight * 0.24f).coerceIn(150.dp, 260.dp)))
+                        if (open == null) Box(Modifier.padding(horizontal = 16.dp)) { SearchField(query, { query = it }, hint = "Search settings") }
+                        else if (!wide) pane(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height((screenHeight * 0.24f).coerceIn(150.dp, 260.dp)))
                         Spacer(Modifier.height(8.dp))
                     },
                 ) { top, _ ->
-                    val list = key(section, page) { rememberLazyListState() }
-                    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = top, bottom = 32.dp + LocalBarSpace.current)) {
-                        if (open != null) {
-                            itemsOf(open.id)
-                            return@LazyColumn
+                    val padding = PaddingValues(top = top, bottom = 32.dp + LocalBarSpace.current)
+                    if (open != null) key(page) {
+                        val id = open.first.id
+                        LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = padding) {
+                            pageItems(id, open.second, id in unfolded) {
+                                unfolded = ArrayList(if (id in unfolded) unfolded - id else unfolded + id)
+                            }
                         }
-                        if (section == 0) lookSectionTop(store)
-                        if (tiles) categoryTiles(inSection) { page = it }
-                        else inSection.forEach { c ->
-                            item { Section(c.title) }
-                            itemsOf(c.id)
+                    }
+                    else if (query.isBlank()) LazyColumn(Modifier.fillMaxSize(), state = front, contentPadding = padding) {
+                        items(book, key = { it.first.id }) { (p, _) -> PageRow(p) { page = p.id } }
+                        item {
+                            Spacer(Modifier.height(24.dp))
+                            Action(RESET, RESET_HINT, color = Aether.Danger) { confirmReset = true }
                         }
+                    }
+                    else LazyColumn(Modifier.fillMaxSize(), state = results, contentPadding = padding) {
+                        resultItems(book, query.trim(), { page = it }) { confirmReset = true }
                     }
                 }
             }
@@ -170,115 +182,103 @@ fun SettingsScreen(store: Store, videos: List<Video>) {
     }
 }
 
-private val sectionNames = listOf("Look", "Home", "Files", "Player")
+private fun LazyListScope.knobItems(pageId: String, rows: List<Knob>) =
+    items(rows, key = { "$pageId/${it.section}/${it.title}" }) { it.content() }
 
-/** One group of settings; [preview] is what the pane shows until a row is touched, null when there is nothing to draw. */
-internal class Category(val id: String, val section: Int, val title: String, val summary: String, val icon: ImageVector, val preview: Preview? = null)
-
-internal val categories = listOf(
-    Category("appearance", 0, "Appearance", "Colours, fonts, sizes, headers, tab bar", AppIcons.Palette, Preview.Grid),
-    Category("advanced", 0, "Settings screen", "How this screen is laid out", AppIcons.Tune, Preview.Pages),
-    Category("reset", 0, "Reset", "Forget learned engines, restore defaults", AppIcons.Reset),
-    Category("home", 1, "Home", "Continue watching, recent, folders, rails", AppIcons.Home, Preview.Continue),
-    Category("gallery", 2, "Gallery", "Layout, columns, gaps, names, folders, thumbnails", AppIcons.GridView, Preview.Grid),
-    Category("library", 2, "Library", "Sorting, hidden folders, preview", AppIcons.Library, Preview.Grid),
-    Category("look", 3, "Player look", "Presets, layout, buttons, title, seekbar, menus", AppIcons.Fullscreen, Preview.Player),
-    Category("controls", 3, "Player controls", "Hide delay, skip, hold speed, Player tab sound", AppIcons.PlayCircle),
-    Category("gestures", 3, "Gestures", "Swipes, double-tap, pinch, hold", AppIcons.Touch),
-    Category("subtitles", 3, "Subtitles", "Automatic subtitles and size", AppIcons.Captions),
-    Category("playback", 3, "Playback", "Engine, decoder, fallbacks, resume, quality", AppIcons.Speed),
-)
-
-private fun LazyListScope.lookSectionTop(store: Store) {
-    item { Section("Look") }
-    item { LookPicker(Settings.look.value) { Looks.apply(it, store) } }
-    item {
-        Text(
-            if (Settings.look.value == "Custom") "Custom: your own mix. Pick a look to start over." else Looks.all.first { it.name == Settings.look.value }.blurb,
-            color = Aether.Dim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
+private fun LazyListScope.pageItems(pageId: String, rows: List<Knob>, unfolded: Boolean, onFold: () -> Unit) {
+    val (fine, main) = rows.partition { it.fine }
+    main.groupBy { it.section }.forEach { (section, list) ->
+        if (section != null) item(key = "head/$section") { Section(section) }
+        knobItems(pageId, list)
     }
-    if (Settings.settingsStyle.value == "Grouped") {
-        item { Section("Quick") }
-        item { ResumeChoice() }
-        item { Toggle("Hold for faster speed", null, Settings.gestureHold) }
+    if (fine.isEmpty()) return
+    item(key = "fine") { FineRow(fine.size, unfolded, onFold) }
+    if (!unfolded) return
+    val groups = fine.groupBy { it.section }
+    groups.forEach { (section, list) ->
+        if (section != null && groups.size > 1) item(key = "fine/$section") { Section(section) }
+        knobItems(pageId, list)
     }
 }
 
-@Composable
-private fun ResumeChoice() = Choice("Part-watched videos", null, listOf("Ask" to "Ask", "Resume" to "Resume", "Start" to "Start over"), Settings.resumeMode)
-
-internal fun LazyListScope.categoryTiles(list: List<Category>, onOpen: (String) -> Unit) = items(list.chunked(2)) { pair ->
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        pair.forEach { c -> CategoryTile(c, Modifier.weight(1f)) { onOpen(c.id) } }
-        if (pair.size == 1) Spacer(Modifier.weight(1f))
+private fun LazyListScope.resultItems(book: List<Pair<Page, List<Knob>>>, query: String, onOpen: (String) -> Unit, onReset: () -> Unit) {
+    var found = false
+    book.forEach { (page, rows) ->
+        val hits = rows.filter { matches("${it.title} ${it.section.orEmpty()} ${page.title} ${it.words}", query) }
+        hits.groupBy { it.section }.forEach { (section, list) ->
+            found = true
+            item(key = "head/${page.id}/$section") { ResultHeading(page.title, section) { onOpen(page.id) } }
+            knobItems(page.id, list)
+        }
+    }
+    if (matches("$RESET $RESET_HINT", query)) {
+        found = true
+        item(key = "reset") { Action(RESET, RESET_HINT, color = Aether.Danger, onClick = onReset) }
+    }
+    if (!found) item(key = "none") {
+        Text("No setting matches \"$query\"", color = Aether.Sub, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
     }
 }
 
+/** A page on the front page: its icon, title and current values. */
 @Composable
-private fun CategoryTile(category: Category, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape((Settings.cornerRadius.value + 2).dp)
-    Column(
-        modifier.heightIn(min = 104.dp).clip(shape).background(Aether.Card).border(1.dp, Aether.Border, shape)
-            .clickable(onClick = onClick).padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+private fun PageRow(page: Page, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(category.icon, null, tint = Aether.Indigo, modifier = Modifier.size(iconSize(24)))
-        Spacer(Modifier.height(12.dp))
-        Label(category.title, category.summary)
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Aether.Card), Alignment.Center) {
+            Icon(page.icon, null, tint = Aether.Indigo, modifier = Modifier.size(iconSize(20)))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(page.title, color = Aether.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(page.summary(), color = Aether.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(AppIcons.DownLine, null, tint = Aether.Dim, modifier = Modifier.size(20.dp).rotate(-90f))
     }
 }
 
-/** The six looks as Cards, Segmented buttons or Posters, as set in "Looks shown as"; the active one is marked. */
+/** Unfolds the rarely used rows of a page. */
+@Composable
+private fun FineRow(count: Int, unfolded: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
+            .semantics { stateDescription = if (unfolded) "Expanded" else "Collapsed" }.padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Fine tuning", color = Aether.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text("$count more", color = Aether.Sub, fontSize = 13.sp)
+        Spacer(Modifier.width(8.dp))
+        Icon(AppIcons.DownLine, null, tint = Aether.Sub, modifier = Modifier.size(20.dp).rotate(if (unfolded) 180f else 0f))
+    }
+}
+
+@Composable
+private fun ResultHeading(page: String, section: String?, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open $page", onClick = onClick)
+            .semantics { heading() }.padding(horizontal = 16.dp),
+        Alignment.CenterStart,
+    ) {
+        Text(if (section == null) page else "$page · $section", color = Aether.Indigo, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The six looks as cards; the active one is marked. */
 @Composable
 internal fun LookPicker(active: String, onPick: (Look) -> Unit) {
-    when (Settings.settingsPresets.value) {
-        "Segmented" -> Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Looks.all.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).border(1.dp, Aether.BorderHi, RoundedCornerShape(24.dp))) {
-                    row.forEach { look ->
-                        val on = look.name == active
-                        Box(
-                            Modifier.weight(1f).heightIn(min = 48.dp).background(if (on) Aether.Pill else Color.Transparent)
-                                .selectable(on, role = Role.RadioButton) { onPick(look) },
-                            Alignment.Center,
-                        ) { Text(look.name, color = if (on) Aether.Text else Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
-                    }
-                }
-            }
-        }
-        "Posters" -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Looks.all.forEach { look ->
-                val on = look.name == active
-                val shape = RoundedCornerShape((Settings.cornerRadius.value + 2).dp)
-                Box(
-                    Modifier.width(200.dp).aspectRatio(3f / 4f).clip(shape).border(2.dp, if (on) Aether.Indigo else Color.Transparent, shape)
-                        .selectable(on, role = Role.RadioButton) { onPick(look) },
-                ) {
-                    LookMini(look, Modifier.fillMaxSize())
-                    Column(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f))))
-                            .padding(start = 12.dp, end = 12.dp, top = 30.dp, bottom = 12.dp),
-                    ) {
-                        Text(look.name, color = Color.White, fontSize = 17.sp, fontFamily = titleFont, fontWeight = FontWeight.Bold)
-                        Text(look.blurb, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
-                    }
-                }
-            }
-        }
-        else -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Looks.all.forEach { look ->
-                val on = look.name == active
-                val shape = RoundedCornerShape((Settings.cornerRadius.value + 2).dp)
-                Column(
-                    Modifier.width(132.dp).clip(shape).background(Aether.Card).border(1.5.dp, if (on) Aether.Indigo else Color.Transparent, shape)
-                        .selectable(on, role = Role.RadioButton) { onPick(look) }.padding(8.dp),
-                ) {
-                    LookMini(look, Modifier.fillMaxWidth().height(116.dp))
-                    Text(look.name, color = Aether.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
-                    Text(look.blurb, color = Aether.Dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Looks.all.forEach { look ->
+            val on = look.name == active
+            val shape = RoundedCornerShape((Settings.cornerRadius.value + 2).dp)
+            Column(
+                Modifier.width(132.dp).clip(shape).background(Aether.Card).border(1.5.dp, if (on) Aether.Indigo else Color.Transparent, shape)
+                    .selectable(on, role = Role.RadioButton) { onPick(look) }.padding(8.dp),
+            ) {
+                LookMini(look, Modifier.fillMaxWidth().height(116.dp))
+                Text(look.name, color = Aether.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                Text(look.blurb, color = Aether.Dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -314,138 +314,6 @@ private fun LookMini(look: Look, modifier: Modifier) {
             }
         }
     }
-}
-
-private fun LazyListScope.playbackItems() {
-        item {
-            Choice(
-                "Engine", "Auto picks per file; the others always use that engine",
-                EngineKind.entries.map { it.name to it.label }, Settings.defaultEngine,
-            )
-        }
-        if (Settings.defaultEngine.value != EngineKind.AUTO.name) {
-            item { Choice("Decoder", null, Decoder.entries.map { it.name to it.label }, Settings.defaultDecoder) }
-        }
-        item { Toggle("Switch engine when a file fails", "Moves to mpv at the same spot", Settings.switchOnError) }
-        item { Toggle("Switch when playback stutters", "Steps to a lighter decoder if frames keep dropping", Settings.switchOnStutter) }
-        item { Toggle("Remember what works", "Per file and per file type", Settings.rememberEngine) }
-        item { Toggle("Cool down when warm", "Uses the lightest decoder if the phone heats up", Settings.thermalBackoff) }
-        item { ResumeChoice() }
-        item { Toggle("Rotate to fit the video", null, Settings.autoRotate) }
-
-        item { Section("Quality extras (use more battery)") }
-        item { Toggle("High-quality scaling (mpv)", "Sharper upscaling; warmer phone", Settings.mpvHighQuality) }
-        item { Toggle("Deband (mpv)", "Smooths colour banding in dark scenes", Settings.mpvDeband) }
-}
-
-private fun LazyListScope.controlsItems() {
-        item { Toggle("Mute in the Player tab", "Full screen always starts with sound", Settings.mutePlayerTab) }
-        item { IntSlider("Double-tap skip", Settings.skipSeconds, 5..60, step = 5) { "$it s" } }
-        item { FloatSlider("Hold speed", Settings.holdSpeed, 1.25f..4f, step = 0.25f) { "${fmt(it)}×" } }
-        item { FloatSlider("Hide controls after", Settings.controlsHideSeconds, 1.5f..10f, step = 0.5f) { "${fmt(it)} s" } }
-}
-
-private fun LazyListScope.lookItems() {
-        item { ChoiceRaw("Start from", "Sets everything below; then change anything", PlayerLook.presets.map { it to it }, "", PlayerLook::apply, Preview.Player) }
-
-        item { Section("Layout") }
-        item { Choice("Play button", null, listOf("Left", "Center", "Right", "Middle").map { it to if (it == "Middle") "Centre of picture" else it }, Settings.playerPlayPos, Preview.Player) }
-        item { Choice("Title", null, listOf("Top" to "Top", "Bottom" to "Above the line", "None" to "Hidden"), Settings.playerTitlePos, Preview.Player) }
-        item { Choice("Speed, subtitles, mute, lock", null, listOf("Bottom" to "Bottom", "Top" to "Top", "Menu" to "In the ⋮ menu"), Settings.playerExtras, Preview.Player) }
-        item { Choice("Time", null, listOf("Under" to "Under the line", "Beside" to "Beside it", "Combined" to "1:13 / 2:10", "None" to "Hidden"), Settings.playerTime, Preview.Player) }
-        item { Choice("Menus", null, listOf("Card" to "Floating card", "Sheet" to "Bottom sheet", "Side" to "Side panel"), Settings.playerMenuStyle, Preview.Player) }
-        item { Toggle("Skip buttons", "Double-tap the sides still skips", Settings.playerSkipButtons, Preview.Player) }
-        item { IntSlider("Edge margin", Settings.playerEdge, 4..40, preview = Preview.Player) { "$it dp" } }
-        item { IntSlider("Button spacing", Settings.playerGap, 0..32, step = 2, preview = Preview.Player) { "$it dp" } }
-
-        item { Section("Buttons") }
-        item { Choice("Style", null, listOf("Bare", "Solid", "Outline", "Tint").map { it to it }, Settings.playerButtonStyle, Preview.Player) }
-        item { Choice("Shape", null, listOf("Circle", "Rounded", "Square").map { it to it }, Settings.playerButtonShape, Preview.Player) }
-        item { Choice("Play button style", null, listOf("Pill" to "Accent pill", "Disc" to "Accent disc", "White" to "White disc", "Outline" to "Outlined", "Bare" to "Bare icon", "Match" to "Like the others"), Settings.playerPlayStyle, Preview.Player) }
-        item { FloatSlider("Play button size", Settings.playerPlaySize, 0.7f..1.6f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
-        item { FloatSlider("Button size", Settings.controlScale, 0.5f..1.6f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
-        item { FloatSlider("Icon size", Settings.playerIconScale, 0.8f..2.4f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
-
-        item { Section("Title") }
-        item { Choice("Alignment", null, listOf("Left", "Center").map { it to it }, Settings.playerTitleAlign, Preview.Player) }
-        item { Toggle("Bold", null, Settings.playerTitleBold, Preview.Player) }
-        item { IntSlider("Size", Settings.playerTitleSize, 12..32, preview = Preview.Player) { "$it sp" } }
-        item { Choice("Under the title", null, listOf("Left" to "Time left", "Ends" to "Ends at", "Both" to "Both", "None" to "Nothing"), Settings.playerMeta, Preview.Player) }
-
-        item { Section("Seekbar and colour") }
-        item { Swatches("Player accent", Settings.playerAccent, Preview.Player) }
-        item { Toggle("Accent seekbar", "Off: white", Settings.playerSeekAccent, Preview.Player) }
-        item { Choice("Thumb", null, listOf("Circle", "Bar", "None").map { it to it }, Settings.playerThumb, Preview.Player) }
-        item { IntSlider("Thickness", Settings.seekThickness, 1..8, preview = Preview.Player) { "$it dp" } }
-        item { FloatSlider("Track opacity", Settings.playerTrack, 0f..0.6f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
-        item { Choice("Shading", null, listOf("Both" to "Top and bottom", "Bottom" to "Bottom", "Dim" to "Dim all", "None" to "None"), Settings.playerScrim, Preview.Player) }
-        item { FloatSlider("Shading darkness", Settings.playerScrimStrength, 0f..1.6f, step = 0.05f, preview = Preview.Player) { "${(it * 100).roundToInt()}%" } }
-}
-
-private fun LazyListScope.gestureItems() {
-        item { Toggle("Brightness (swipe left side)", null, Settings.gestureBrightness) }
-        item { Toggle("Volume (swipe right side)", null, Settings.gestureVolume) }
-        item { Toggle("Seek (swipe sideways)", null, Settings.gestureSeek) }
-        item { Toggle("Double-tap sides to skip", null, Settings.gestureDoubleTap) }
-        item { Toggle("Pinch to zoom", null, Settings.gesturePinch) }
-        item { Toggle("Hold for faster speed", null, Settings.gestureHold) }
-
-        item { IntSlider("Fast swipe seeks", Settings.swipeSeekSeconds, 30..600, step = 30) { "$it s" } }
-}
-
-private fun LazyListScope.subtitleItems() {
-        item { Toggle("Show subtitles automatically", "In your phone's language, or untagged ones", Settings.subtitlesOn) }
-        item { FloatSlider("Subtitle size", Settings.subtitleScale, 0.6f..2f, step = 0.1f) { "${(it * 100).roundToInt()}%" } }
-}
-
-private fun LazyListScope.libraryItems(sort: SortBy, store: Store) {
-        item {
-            ChoiceRaw(
-                "Sort by", "Tap again to flip the order",
-                listOf(SortBy.DATE to "Recent", SortBy.NAME to "Name", SortBy.SIZE to "Size", SortBy.LENGTH to "Length"),
-                sort, store::setSort,
-            )
-        }
-        item { Toggle("Show folders I hid", null, Settings.showHidden) }
-        item { HiddenScanToggle() }
-        item { Toggle("Show storage path", null, Settings.showPathBar) }
-        item { Toggle("Tree opens fully expanded", null, Settings.treeExpanded, Preview.Tree) }
-        item { Toggle("Play preview automatically", "In the long-press sheet, muted", Settings.previewAutoplay) }
-}
-
-private fun LazyListScope.resetItems(context: android.content.Context, store: Store, onResetAll: () -> Unit) {
-        item {
-            Action("Forget what Auto learned", "Engine picks per file and type, and failed decoders") {
-                store.clearLearned()
-                Toast.makeText(context, "Auto memory cleared", Toast.LENGTH_SHORT).show()
-            }
-        }
-        item { Action("Reset all settings", "Back to the defaults", color = Aether.Danger) { onResetAll() } }
-}
-
-private fun LazyListScope.galleryItems(context: android.content.Context, store: Store, layout: Layout) {
-    filesKnobs(store, layout)
-    item { IntSlider("Thumbnail size", Settings.tileMinWidth, 110..280, step = 10, preview = Preview.Grid) { "$it dp" } }
-    item { Section("Video tiles") }
-    tileKnobs()
-    item { Section("Folders") }
-    folderKnobs()
-    item { Section("Thumbnails") }
-    item { IntSlider("Frame from", Settings.thumbFrame, 0..90, step = 5, preview = Preview.Tile) { if (it == 0) "System pick" else "$it% in" } }
-    item {
-        Action("Rebuild thumbnails", "Clears Aether's thumbnail cache") {
-            coil3.SingletonImageLoader.get(context).let { it.memoryCache?.clear(); it.diskCache?.clear() }
-            Toast.makeText(context, "Thumbnails will reload", Toast.LENGTH_SHORT).show()
-        }
-    }
-}
-
-private fun LazyListScope.appearanceItems() {
-    lookKnobs()
-    item { Section("Headers and spacing") }
-    headerKnobs()
-    item { Section("Tab bar") }
-    tabKnobs()
 }
 
 @Composable
@@ -565,7 +433,6 @@ internal fun Swatches(title: String, setting: Settings.Setting<String>, preview:
 
 internal fun fmt(f: Float) = "%.2f".format(java.util.Locale.US, f).trimEnd('0').trimEnd('.')
 
-
 @Composable
 internal fun Action(title: String, subtitle: String, color: Color = Aether.Text, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -573,7 +440,6 @@ internal fun Action(title: String, subtitle: String, color: Color = Aether.Text,
         Text(subtitle, color = Aether.Dim, fontSize = 12.sp)
     }
 }
-
 
 /** Hidden (dot) and .nomedia folders aren't in Android's media index, so they need a file scan and All files access. */
 @Composable

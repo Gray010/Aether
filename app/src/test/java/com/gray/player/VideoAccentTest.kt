@@ -17,4 +17,25 @@ class VideoAccentTest {
 
     @Test
     fun brightColoursAreKept() = assertEquals(Color.hsl(50f, 0.9f, 0.6f), readableAccent(50f, 0.9f, 0.6f))
+
+    private val fixed = Color.Red
+    private val wall = Color.Green
+    private val video = Color.Blue
+
+    @Test
+    fun eachModeTakesItsSource() {
+        assertEquals(fixed, appColour("Fixed", fixed, wall, video))
+        assertEquals(wall, appColour("Wallpaper", fixed, wall, video))
+        assertEquals(video, appColour("Last played", fixed, wall, video))
+        assertEquals(video, appColour("Per video", fixed, wall, video))
+    }
+
+    @Test
+    fun missingColoursFallBackToWallpaperThenFixed() {
+        for (mode in listOf("Last played", "Per video")) {
+            assertEquals(wall, appColour(mode, fixed, wall, null))
+            assertEquals(fixed, appColour(mode, fixed, null, null))
+        }
+        assertEquals(fixed, appColour("Wallpaper", fixed, null, video))
+    }
 }

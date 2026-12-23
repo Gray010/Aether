@@ -15,9 +15,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
@@ -27,8 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 
 /**
- * Aether palette, from Gray's design: OLED black, indigo accent, cyan for "live" things.
- * Accent, highlight and background come from [Settings], so changing them repaints the app live.
+ * Aether palette, from Gray's design: OLED black and one app colour ([Indigo], whatever hue it has).
+ * The colour's source and the background come from [Settings], so changing them repaints the app live.
  */
 object Aether {
     val choices = linkedMapOf(
@@ -41,11 +45,19 @@ object Aether {
         "Red" to Color(0xFFF87171),
         "White" to Color(0xFFF4F4F6),
     )
-    private fun pick(name: String, fallback: String) = choices[name] ?: choices.getValue(fallback)
     private val dark get() = Settings.background.value == "Dark"
 
-    val Indigo: Color get() = pick(Settings.accent.value, "Indigo")
-    val Cyan: Color get() = pick(Settings.highlight.value, "Cyan")
+    /** The wallpaper's colour; null below Android 12. */
+    var wallpaper by mutableStateOf<Color?>(null)
+        internal set
+
+    /** The app colour. */
+    val Indigo: Color get() = appColour(
+        Settings.appColor.value,
+        choices[Settings.accent.value] ?: choices.getValue("Indigo"),
+        wallpaper,
+        Settings.lastVideoColor.value.takeIf { it != 0 }?.let { Color(it) },
+    )
     val Emerald = Color(0xFF34D399)
     val Amber = Color(0xFFFBBF24)
     val Oled: Color get() = if (dark) Color(0xFF17171B) else Color(0xFF09090B)
@@ -66,13 +78,14 @@ object Aether {
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
+    FollowColourSources()
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Aether.Indigo,
             onPrimary = Aether.Oled,
-            primaryContainer = Color(0xFF2A2D5C),
+            primaryContainer = lerp(Aether.Oled, Aether.Indigo, 0.3f),
             onPrimaryContainer = Aether.Text,
-            secondary = Aether.Cyan,
+            secondary = Aether.Indigo,
             onSecondary = Aether.Oled,
             background = Aether.Oled,
             onBackground = Aether.Text,

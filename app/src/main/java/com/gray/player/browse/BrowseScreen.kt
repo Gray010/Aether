@@ -91,7 +91,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -170,7 +169,7 @@ fun BrowseScreen(
     val currentFolder = remember(allFolders, folderId) { folderId?.let { folderAt(it, allFolders) } }
     val crumbs = remember(allFolders, currentFolder) { currentFolder?.let { crumbsFor(it.path, allFolders) }.orEmpty() }
     val up = { onFolder(crumbs.dropLast(1).lastOrNull()?.folderId) }
-    // Hidden folders stay out; the order is that of the folder list.
+    // From [folders], so hidden ones stay out.
     val subfolders = remember(folders, currentFolder, sort, descending) {
         currentFolder?.let { foldersIn(it.path, folders).sortedWith(folderComparator(sort, descending)) }.orEmpty()
     }
@@ -278,7 +277,7 @@ fun BrowseScreen(
             ) {
                 items(folderList, key = { it.id }) { folder ->
                     // Hiding a folder that only holds folders hides all of those.
-                    val ids = folder.videos.map { it.folderId }.distinct()
+                    val ids = remember(folder) { folder.videos.map { it.folderId }.distinct() }
                     val isHidden = ids.all { it in hidden }
                     FolderItem(
                         folder, isHidden, layout,

@@ -32,7 +32,9 @@ All of these except the middle double-tap can be turned off in Settings.
 - Files lists folders, all videos, favorites and SMB shares as a grid, list, large thumbnails or a tree, with search and sorting.
 - Swipe sideways to move between Home, Files and Player. Pull a list down at the top to bring it within reach of your thumb.
 - Long-press a video for a silent preview, and swipe up for its details and actions. Select several to favorite, share or delete them.
-- Looks are ready-made designs for the whole app. Settings has the individual options behind them in four sections, with a live preview.
+- The address bar in Files opens any level of a folder's path with one tap.
+- Looks are ready-made designs for the whole app. Settings has the individual options behind them on six pages with a live preview, and a search that finds every option.
+- The app's colour comes from the last video you played, your wallpaper (Android 12 or newer), each video's own picture, or a fixed colour.
 
 ## Limits
 

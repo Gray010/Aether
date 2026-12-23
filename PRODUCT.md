@@ -16,11 +16,11 @@ Aether plays local and network video with two engines (Media3 and mpv) and makes
 - Tabs: Home, Files, Player, Settings. The Web (spatial map) tab is removed.
 - Files: folders, all videos, favorites, network (SMB); grid/list/big/tree layouts; sort, search, hide folders; multi-select (favorite, share, delete); long-press preview sheet.
 - Player screens are designed separately (prototypes/player-mock.html, player/PlayerLook.kt); the rest of the app must sit beside that look.
-- Settings: every existing option stays, regrouped. Named presets (looks) sit on top; all fine knobs live behind an Advanced page.
+- Settings: every option about the app itself stays. A front page with search leads to six pages; rarely used sliders fold under "Fine tuning".
 - Jetpack Compose + Material 3, Coil thumbnails. No network fonts at runtime; bundled Roboto Slab / Roboto Condensed are available.
 
 ## Brand Commitments
-Name: Aether. Dark OLED ground. The player uses Roboto Slab bold titles and a red accent (#F87171); accent and highlight colours stay user-selectable.
+Name: Aether. Dark OLED ground. The player uses Roboto Slab bold titles. One app colour, taken from the last played video by default, or from the wallpaper, each video, or a fixed choice.
 
 ## Evidence on Hand
 The user's real library only; mocks use made-up file names and generated stills.

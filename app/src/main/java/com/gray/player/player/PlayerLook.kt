@@ -84,7 +84,7 @@ object PlayerLook {
         playerTitleSize.value = 20; playerMeta.value = "None"; playerTime.value = "Combined"; playerThumb.value = "None"
         playerExtras.value = "Menu"; playerScrim.value = "Bottom"; playerScrimStrength.value = 0.8f
         playerMenuStyle.value = "Card"; playerEdge.value = 8; playerGap.value = 0; playerPlaySize.value = 1.2f
-        playerTrack.value = 0.15f; playerAccent.value = "Red"; playerSeekAccent.value = true; playerIconScale.value = 1.8f
+        playerTrack.value = 0.15f; playerSeekAccent.value = true; playerIconScale.value = 1.8f
         controlScale.value = 0.9f; seekThickness.value = 2; subtitleScale.value = 0.8f
         when (name) {
             "Stage" -> { playerPlayPos.value = "Middle"; playerPlaySize.value = 1.3f; playerScrim.value = "Dim"; playerMenuStyle.value = "Sheet" }
@@ -107,8 +107,7 @@ object PlayerLook {
 
 /** The accent of the video on screen, set by [PlayerScreen]; null outside it. */
 internal val LocalVideoAccent = compositionLocalOf<Color?> { null }
-internal val chosenAccent: Color get() = Aether.choices[Settings.playerAccent.value] ?: Aether.Indigo
-internal val lookAccent: Color @Composable get() = LocalVideoAccent.current ?: chosenAccent
+internal val lookAccent: Color @Composable get() = LocalVideoAccent.current ?: Aether.Indigo
 private val Ink = Color(0xFF0B0B10)
 private val MenuBg = Color(0xF00E0E12)
 private val MetaColor = Color(0xFFC4C4CC)
