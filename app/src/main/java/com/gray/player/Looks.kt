@@ -9,7 +9,7 @@ class Look(val name: String, val blurb: String, val layout: Layout, val values: 
 object Looks {
     private val base: Map<String, Any> = mapOf(
         "background" to "OLED", "title_font" to "Slab", "title_size" to 26, "corner_radius" to 12,
-        "show_borders" to false, "gallery_style" to "Grid", "nav_style" to "Split",
+        "show_borders" to true, "gallery_style" to "Grid", "nav_style" to "Split",
         "home_header" to "Large", "show_storage_pill" to false, "home_continue" to "Hero", "home_recent" to "Rail",
         "home_folders" to "Covers", "home_rail_width" to 216,
         "scope_style" to "Chips", "search_style" to "Icon", "grid_columns" to 2, "gap_across" to 10, "gap_down" to 18,
@@ -35,7 +35,7 @@ object Looks {
         look(
             "Marquee", "Resume card, quick folders, then recents", Layout.GRID,
             "home_folders" to "Spaces",
-            "title_size" to 34, "corner_radius" to 13, "show_storage_pill" to true, "home_rail_width" to 192,
+            "title_size" to 30, "corner_radius" to 13, "show_storage_pill" to true, "home_rail_width" to 192,
             "gallery_style" to "Masonry", "search_style" to "Field", "gap_across" to 9, "folder_aspect" to "16:10",
             "show_parent" to true,
         ),
@@ -69,7 +69,7 @@ object Looks {
         ),
         look(
             "Quiet", "Text first, small pictures", Layout.LIST,
-            "title_font" to "Condensed", "title_size" to 28, "corner_radius" to 2, "show_borders" to true,
+            "title_font" to "Condensed", "title_size" to 28, "corner_radius" to 2,
             "gallery_style" to "Cards", "nav_style" to "Icons only", "home_continue" to "List", "home_recent" to "Off",
             "home_folders" to "Grid", "scope_style" to "Tabs", "tile_details" to "Full", "folder_style" to "Icon",
             "folder_aspect" to "16:10", "show_parent" to true,

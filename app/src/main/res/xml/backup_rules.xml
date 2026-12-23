@@ -1,0 +1,4 @@
+<!-- Android 11 and older: only the settings go to the cloud, not what was watched. -->
+<full-backup-content>
+    <include domain="sharedpref" path="settings.xml" />
+</full-backup-content>

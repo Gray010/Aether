@@ -52,13 +52,16 @@ internal fun FollowColourSources() {
 @Composable
 private fun FollowLastPlayed() {
     val context = LocalContext.current
-    val recent = (context.applicationContext as App).store.recent
+    val app = context.applicationContext as App
+    val recent = app.store.recent
+    val library by app.repository.library.collectAsStateWithLifecycle()
     // Only the newest key: the list is rewritten every few seconds during playback.
     val newest by remember(recent) { recent.map { it.firstOrNull() }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(recent.value.firstOrNull())
     val none = Settings.lastVideoColor.value == 0 // true again after a settings reset
-    LaunchedEffect(newest, none) {
-        val uri = newest?.let(Uri::parse) ?: return@LaunchedEffect
+    val uri = library?.byKey?.get(newest)?.uri
+    LaunchedEffect(uri, none) {
+        if (uri == null) return@LaunchedEffect
         // No colour (stream, deleted video) keeps the previous one.
         pickAccent(context, uri)?.let { Settings.lastVideoColor.value = it.toArgb() }
     }

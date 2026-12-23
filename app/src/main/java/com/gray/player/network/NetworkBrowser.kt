@@ -13,18 +13,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,18 +50,23 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
+import com.gray.player.AetherText
+import com.gray.player.Corners
 import com.gray.player.LocalBarSpace
+import com.gray.player.TouchSize
 import com.gray.player.browse.AppIcons
+import com.gray.player.browse.pageMargin
+import com.gray.player.data.isVideoFile
 import com.gray.player.iconSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Files tab "Network": saved SMB shares, their folders, and their videos. */
 @Composable
-fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, String) -> Unit) {
+fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (uri: Uri, name: String, key: String) -> Unit) {
     val list by servers.servers.collectAsStateWithLifecycle()
     var serverId by rememberSaveable { mutableStateOf<String?>(null) }
     var path by rememberSaveable { mutableStateOf("") }
@@ -83,17 +90,18 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, 
     }
 
     if (server == null) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 24.dp + LocalBarSpace.current)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pageMargin(), end = pageMargin(), top = top, bottom = 24.dp + LocalBarSpace.current)) {
             items(list, key = { it.id }) { s ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { serverId = s.id; path = "" }.padding(vertical = 10.dp),
+                    Modifier.fillMaxWidth().clip(Corners.Medium).clickable { if (s.passwordLost) editing = s else { serverId = s.id; path = "" } }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(AppIcons.Folder, null, tint = Aether.Sub, modifier = Modifier.size(iconSize(28)))
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(s.label, color = Aether.Text, fontSize = 15.sp)
-                        Text(s.user.ifBlank { "Guest" }, color = Aether.Dim, fontSize = 12.sp)
+                        Text(s.label, color = Aether.Text, fontSize = AetherText.Body)
+                        if (s.passwordLost) Text("Enter the password again", color = Aether.Danger, fontSize = AetherText.Caption)
+                        else Text(s.user.ifBlank { "Guest" }, color = Aether.Dim, fontSize = AetherText.Caption)
                     }
                     TextButton(onClick = { editing = s }) { Text("Edit", color = Aether.Sub) }
                     IconButton(onClick = { removing = s }) { Icon(Icons.Filled.Delete, "Remove ${s.label}", tint = Aether.Dim) }
@@ -107,11 +115,12 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, 
                 }
                 if (list.isEmpty()) {
                     Text(
-                        "Add a share from your NAS or computer, like 192.168.1.20 and the share name Movies",
-                        color = Aether.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+                        "Play videos from your NAS or computer. Let Aether look for it, or add it by its address and the name of the share, like 192.168.1.20 and Movies.",
+                        color = Aether.Dim, fontSize = AetherText.Body, modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
+            item { FindServers(list) { editing = SmbServer(host = it, share = "") } }
         }
         return
     }
@@ -121,7 +130,7 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, 
         value = null
         value = withContext(Dispatchers.IO) { runCatching { SmbBridge.list(server, path) } }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 24.dp + LocalBarSpace.current)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pageMargin(), end = pageMargin(), top = top, bottom = 24.dp + LocalBarSpace.current)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { if (path.isEmpty()) serverId = null else path = path.substringBeforeLast('\\', "") }) {
@@ -129,7 +138,7 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, 
                 }
                 Text(
                     server.label + if (path.isEmpty()) "" else "/" + path.replace('\\', '/'),
-                    color = Aether.Sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.StartEllipsis,
+                    color = Aether.Sub, fontSize = AetherText.Body, maxLines = 1, overflow = TextOverflow.StartEllipsis,
                 )
             }
         }
@@ -137,24 +146,24 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, 
             null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { CircularProgressIndicator(color = Aether.Indigo) } }
             else -> r.fold(
                 onSuccess = { found ->
-                    val shown = found.filter { it.folder || SmbBridge.isVideo(it.name) }
+                    val shown = found.filter { it.folder || isVideoFile(it.name) }
                     if (shown.isEmpty()) item { Text("No folders or videos here", color = Aether.Dim, modifier = Modifier.padding(16.dp)) }
                     items(shown, key = { it.path }) { e ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
-                                if (e.folder) path = e.path else onPlay(SmbBridge.link(server, e.path), e.name)
+                            Modifier.fillMaxWidth().clip(Corners.Medium).clickable {
+                                if (e.folder) path = e.path else onPlay(SmbBridge.link(server, e.path), e.name, "smb://${server.label}/${e.path.replace('\\', '/')}")
                             }.padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Box(Modifier.size(iconSize(32)).clip(RoundedCornerShape(8.dp)).background(Aether.Card), Alignment.Center) {
+                            Box(Modifier.size(iconSize(32)).clip(Corners.Small).background(Aether.Card), Alignment.Center) {
                                 Icon(
                                     if (e.folder) AppIcons.Folder else Icons.Filled.PlayArrow, null,
-                                    tint = if (e.folder) Aether.folderColor(e.name) else Aether.Sub, modifier = Modifier.size(iconSize(18)),
+                                    tint = if (e.folder) Aether.Sub else Aether.Indigo, modifier = Modifier.size(iconSize(18)),
                                 )
                             }
-                            Text(e.name, color = Aether.Text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            if (!e.folder) Text(Formatter.formatShortFileSize(context, e.size), color = Aether.Dim, fontSize = 12.sp)
+                            Text(e.name, color = Aether.Text, fontSize = AetherText.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (!e.folder) Text(Formatter.formatShortFileSize(context, e.size), color = Aether.Dim, fontSize = AetherText.Caption)
                         }
                     }
                 },
@@ -167,6 +176,47 @@ fun NetworkBrowser(servers: SmbServers, top: Dp, active: Boolean, onPlay: (Uri, 
                     }
                 },
             )
+        }
+    }
+}
+
+/** Looks for computers on the Wi-Fi that share files; tapping one fills in its address. */
+@Composable
+private fun FindServers(known: List<SmbServer>, onPick: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var looking by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf<List<FoundServer>?>(null) }
+    Column {
+        TextButton(enabled = !looking, onClick = {
+            looking = true
+            scope.launch {
+                found = runCatching { findServers() }.getOrDefault(emptyList())
+                looking = false
+            }
+        }) {
+            if (looking) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = Aether.Indigo)
+            else Icon(Icons.Filled.Search, null, tint = Aether.Indigo)
+            Spacer(Modifier.width(8.dp))
+            Text(if (looking) "Looking around your network…" else "Find my NAS or computer", color = Aether.Indigo)
+        }
+        val list = found ?: return@Column
+        if (list.isEmpty()) Text(
+            "Nothing found. Check that this phone is on the same Wi-Fi, and that sharing (SMB) is on at the other end.",
+            color = Aether.Dim, fontSize = AetherText.Body,
+        )
+        list.forEach { s ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = TouchSize).clip(Corners.Medium).clickable { onPick(s.host) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Library, null, tint = Aether.Sub, modifier = Modifier.size(iconSize(28)))
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(s.name ?: s.host, color = Aether.Text, fontSize = AetherText.Body)
+                    val note = if (known.any { it.host == s.host || it.host.equals(s.name, ignoreCase = true) }) "already added" else "tap to add a share"
+                    Text(if (s.name == null) note else "${s.host} · $note", color = Aether.Dim, fontSize = AetherText.Caption)
+                }
+            }
         }
     }
 }
@@ -194,7 +244,7 @@ private fun ServerDialog(server: SmbServer, onDismiss: () -> Unit, onSave: (SmbS
         },
         confirmButton = {
             TextButton(enabled = host.isNotBlank() && share.isNotBlank(), onClick = {
-                onSave(server.copy(host = host, share = share, user = user.trim(), password = password, domain = domain.trim()))
+                onSave(server.copy(host = host, share = share, user = user.trim(), password = password, domain = domain.trim(), passwordLost = false))
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

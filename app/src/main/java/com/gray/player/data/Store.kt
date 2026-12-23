@@ -11,7 +11,7 @@ enum class SortBy { NAME, DATE, SIZE, LENGTH }
 enum class Layout { LIST, GRID, BIG, TREE }
 
 /** Watch progress of one video. */
-data class Progress(val positionMs: Long, val durationMs: Long) {
+data class Progress(val positionMs: Long, val durationMs: Long, val at: Long = 0) {
     val fraction: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val watched: Boolean get() = fraction >= WATCHED
     companion object { const val WATCHED = 0.95f }
@@ -36,8 +36,12 @@ class Store(context: Context) {
             val parts = (v as? String)?.split('/') ?: return@mapNotNull null
             val pos = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             val dur = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
-            k to Progress(pos, dur)
-        }.toMap(),
+            k to Progress(pos, dur, parts.getOrNull(2)?.toLongOrNull() ?: 0)
+        }.toMap().let { all ->
+            val old = oldest(all, HISTORY)
+            if (old.isNotEmpty()) positions.edit { old.forEach(::remove) }
+            all - old
+        },
     )
     val progress: StateFlow<Map<String, Progress>> = _progress.asStateFlow()
 
@@ -106,19 +110,51 @@ class Store(context: Context) {
         prefs.edit { putString("layout", layout.name) }
     }
 
-    fun savePosition(key: String, positionMs: Long, durationMs: Long) {
+    /** [played]: enough of it was watched to count as continuing it, so it goes to the front of the recent ones. */
+    fun savePosition(key: String, positionMs: Long, durationMs: Long, played: Boolean = true) {
         if (durationMs <= 0) return
-        _progress.update { it + (key to Progress(positionMs, durationMs)) }
-        positions.edit { putString(key, "$positionMs/$durationMs") }
+        write(key, Progress(positionMs, durationMs, System.currentTimeMillis()))
+        if (!played || _recent.value.firstOrNull() == key) return
         _recent.update { (listOf(key) + (it - key)).take(30) }
         prefs.edit { putString("recent", _recent.value.joinToString("\n")) }
+    }
+
+    private fun write(key: String, p: Progress) {
+        _progress.update { it + (key to p) }
+        positions.edit { putString(key, "${p.positionMs}/${p.durationMs}/${p.at}") }
     }
 
     /** Marks a video watched, or as new again; unlike playing it, this doesn't put it among the recent ones. */
     fun setWatched(key: String, watched: Boolean, durationMs: Long) {
         val end = durationMs.coerceAtLeast(1) // files outside MediaStore have no known length
-        _progress.update { if (watched) it + (key to Progress(end, end)) else it - key }
-        positions.edit { if (watched) putString(key, "$end/$end") else remove(key) }
+        if (watched) return write(key, Progress(end, end, System.currentTimeMillis()))
+        _progress.update { it - key }
+        positions.edit { remove(key) }
+    }
+
+    /** Moves everything saved for a video to its new name or place. */
+    fun rekey(moves: Map<String, String>) {
+        val picks = prefs.all.keys.filter { it.startsWith("pick:") }.mapNotNull { k ->
+            val (kind, key) = k.removePrefix("pick:").let { it.substringBefore(':') to it.substringAfter(':') }
+            moves[key]?.let { k to "pick:$kind:$it" }
+        }
+        val moved = _progress.value.filterKeys { it in moves }
+        _progress.update { all -> all - moved.keys + moved.map { (k, p) -> moves.getValue(k) to p } }
+        _favorites.update { all -> all.map { moves[it] ?: it }.toSet() }
+        _recent.update { all -> all.map { moves[it] ?: it }.distinct() }
+        positions.edit { moved.forEach { (k, p) -> remove(k); putString(moves.getValue(k), "${p.positionMs}/${p.durationMs}/${p.at}") } }
+        prefs.edit {
+            putStringSet("favorites", _favorites.value)
+            putString("recent", _recent.value.joinToString("\n"))
+            picks.forEach { (from, to) -> putString(to, prefs.getString(from, null)); remove(from) }
+        }
+    }
+
+    /** Older versions saved under Android's own ids; moves those over once the videos behind them are known. */
+    fun adopt(videos: List<Video>) {
+        val saved = _progress.value.keys + _favorites.value + _recent.value
+        if (saved.none { it.startsWith("content://media/") }) return
+        rekey(videos.filter { it.uri.toString() in saved }.associate { it.uri.toString() to it.key })
     }
 
     /** Where to resume, or 0 when the video is new or was watched to the end. */
@@ -130,3 +166,10 @@ class Store(context: Context) {
         prefs.edit { putStringSet(prefKey, flow.value) }
     }
 }
+
+/** Far more than anyone resumes, but a limit: all of it is read at every start. */
+private const val HISTORY = 5_000
+
+/** The keys to forget when more than [keep] are saved: those untouched for longest. */
+internal fun oldest(all: Map<String, Progress>, keep: Int): Set<String> =
+    if (all.size <= keep) emptySet() else all.entries.sortedBy { it.value.at }.take(all.size - keep).map { it.key }.toSet()

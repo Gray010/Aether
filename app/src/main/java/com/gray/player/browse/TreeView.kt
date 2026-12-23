@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenu
@@ -44,14 +43,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.gray.player.Aether
+import com.gray.player.AetherText
+import com.gray.player.Corners
 import com.gray.player.LocalBarSpace
 import com.gray.player.Settings
-import com.gray.player.iconSize
 import com.gray.player.data.Folder
 import com.gray.player.data.Video
+import com.gray.player.iconSize
 
 /** One directory level of the storage tree; [folder] is set when it holds videos itself. */
 class TreeNode(val name: String, val path: String) {
@@ -116,8 +116,8 @@ fun TreeList(
             Row(Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.End) {
                 Text(
                     if (allCollapsed) "Expand all" else "Collapse all",
-                    color = Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Aether.Pill)
+                    color = Aether.Sub, fontSize = AetherText.Body, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(Corners.Medium).background(Aether.Pill)
                         .combinedClickable(onClick = { collapsed = if (allCollapsed) emptySet() else everything })
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
@@ -178,14 +178,14 @@ private fun DirRow(
         )
         Spacer(Modifier.width(6.dp))
         Box(Modifier.padding(vertical = 5.dp)) {
-            FolderIconBox(folder ?: Folder(node.path, node.name, node.path, emptyList()), iconSize(40), iconSize(22))
+            FolderIconBox(new = false, iconSize(40), iconSize(22))
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            node.name, color = Aether.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+            node.name, color = Aether.Text, fontSize = AetherText.Body, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
-        Text(Formatter.formatShortFileSize(context, node.size), color = Aether.Dim, fontSize = 12.sp)
+        Text(Formatter.formatShortFileSize(context, node.size), color = Aether.Dim, fontSize = AetherText.Caption)
         Box {
             MoreButton(onClick = { menu = true }, label = "More options for ${node.name}")
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -206,7 +206,7 @@ private fun DirRow(
 @Composable
 private fun FileRow(video: Video, depth: Int, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
     val context = LocalContext.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = Corners.Medium
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape)
             .background(if (selected) Aether.Indigo.copy(alpha = 0.12f) else Aether.Oled)
@@ -217,15 +217,15 @@ private fun FileRow(video: Video, depth: Int, selected: Boolean, onClick: () -> 
         Spacer(Modifier.width(iconSize(20) + 6.dp))
         AsyncImage(
             model = Thumb(video.uri), contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.padding(vertical = 5.dp).size(iconSize(40)).clip(RoundedCornerShape(9.dp))
-                .background(Aether.Card).border(if (selected) 2.dp else 1.dp, if (selected) Aether.Indigo else Aether.Border, RoundedCornerShape(9.dp)),
+            modifier = Modifier.padding(vertical = 5.dp).size(iconSize(40)).clip(Corners.Small)
+                .background(Aether.Card).border(if (selected) 2.dp else 1.dp, if (selected) Aether.Indigo else Aether.Border, Corners.Small),
         )
         Spacer(Modifier.width(12.dp))
         Text(
-            video.name, color = Aether.Text, fontSize = 14.sp,
+            video.name, color = Aether.Text, fontSize = AetherText.Body,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
-        Text(Formatter.formatShortFileSize(context, video.size), color = Aether.Dim, fontSize = 12.sp)
+        Text(Formatter.formatShortFileSize(context, video.size), color = Aether.Dim, fontSize = AetherText.Caption)
         MoreButton(onMore, "More options for ${video.name}")
     }
 }

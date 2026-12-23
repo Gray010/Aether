@@ -1,0 +1,10 @@
+<data-extraction-rules>
+    <!-- To the cloud: only the settings, not what was watched. -->
+    <cloud-backup>
+        <include domain="sharedpref" path="settings.xml" />
+    </cloud-backup>
+    <!-- Straight from the old phone to the new one: everything. Passwords for shares have to be typed again. -->
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

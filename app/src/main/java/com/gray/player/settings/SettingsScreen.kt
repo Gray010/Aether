@@ -1,5 +1,7 @@
 package com.gray.player.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -63,14 +65,18 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
+import com.gray.player.AetherText
+import com.gray.player.App
+import com.gray.player.Corners
+import com.gray.player.LocalAllFiles
 import com.gray.player.LocalBarSpace
 import com.gray.player.Look
 import com.gray.player.Looks
 import com.gray.player.SectionLabel
 import com.gray.player.Settings
+import com.gray.player.TouchSize
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.CollapsingHeader
 import com.gray.player.browse.ScreenHeader
@@ -79,15 +85,18 @@ import com.gray.player.browse.SeekBar
 import com.gray.player.data.Layout
 import com.gray.player.data.Store
 import com.gray.player.data.Video
+import com.gray.player.data.declares
+import com.gray.player.data.hasAllFiles
 import com.gray.player.iconSize
 import kotlin.math.roundToInt
 
 private const val RESET = "Reset all settings"
 private const val RESET_HINT = "Back to the defaults"
 
-/** A front page of six pages and a search over all their rows; a page keeps a live preview above (in landscape: beside) it. */
+/** A front page of seven pages and a search over all their rows; a page keeps a live preview above (in landscape: beside) it. */
 @Composable
-fun SettingsScreen(store: Store, videos: List<Video>) {
+fun SettingsScreen(app: App, videos: List<Video>) {
+    val store = app.store
     LaunchedEffect(videos) { previewVideos = videos.sortedByDescending { it.dateAdded }.take(4) }
     val context = LocalContext.current
     val layout by store.layout.collectAsStateWithLifecycle()
@@ -97,7 +106,7 @@ fun SettingsScreen(store: Store, videos: List<Video>) {
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var unfolded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
 
-    val actions = remember(store) {
+    val actions = remember(app) {
         Actions(
             sort = { sort },
             layout = { layout },
@@ -112,6 +121,13 @@ fun SettingsScreen(store: Store, videos: List<Video>) {
                 coil3.SingletonImageLoader.get(context).let { it.memoryCache?.clear(); it.diskCache?.clear() }
                 Toast.makeText(context, "Thumbnails will reload", Toast.LENGTH_SHORT).show()
             },
+            onGuide = {
+                Settings.gesturesSeen.value = false
+                Toast.makeText(context, "It will show with the next video", Toast.LENGTH_SHORT).show()
+            },
+            version = app.updater.version,
+            subtitleKey = { SubtitleKeyRow(app) },
+            about = { aboutRows(app) },
         )
     }
     // Only rebuilt when a setting that adds or removes a row changes.
@@ -216,7 +232,7 @@ private fun LazyListScope.resultItems(book: List<Pair<Page, List<Knob>>>, query:
         item(key = "reset") { Action(RESET, RESET_HINT, color = Aether.Danger, onClick = onReset) }
     }
     if (!found) item(key = "none") {
-        Text("No setting matches \"$query\"", color = Aether.Sub, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+        Text("No setting matches \"$query\"", color = Aether.Sub, fontSize = AetherText.Body, modifier = Modifier.padding(16.dp))
     }
 }
 
@@ -227,13 +243,13 @@ private fun PageRow(page: Page, onClick: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Aether.Card), Alignment.Center) {
+        Box(Modifier.size(44.dp).clip(Corners.Medium).background(Aether.Card), Alignment.Center) {
             Icon(page.icon, null, tint = Aether.Indigo, modifier = Modifier.size(iconSize(20)))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(page.title, color = Aether.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(page.summary(), color = Aether.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(page.title, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium)
+            Text(page.summary(), color = Aether.Dim, fontSize = AetherText.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(AppIcons.DownLine, null, tint = Aether.Dim, modifier = Modifier.size(20.dp).rotate(-90f))
     }
@@ -247,8 +263,8 @@ private fun FineRow(count: Int, unfolded: Boolean, onClick: () -> Unit) {
             .semantics { stateDescription = if (unfolded) "Expanded" else "Collapsed" }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Fine tuning", color = Aether.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        Text("$count more", color = Aether.Sub, fontSize = 13.sp)
+        Text("Fine tuning", color = Aether.Text, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text("$count more", color = Aether.Sub, fontSize = AetherText.Body)
         Spacer(Modifier.width(8.dp))
         Icon(AppIcons.DownLine, null, tint = Aether.Sub, modifier = Modifier.size(20.dp).rotate(if (unfolded) 180f else 0f))
     }
@@ -257,11 +273,11 @@ private fun FineRow(count: Int, unfolded: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ResultHeading(page: String, section: String?, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Open $page", onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = TouchSize).clickable(onClickLabel = "Open $page", onClick = onClick)
             .semantics { heading() }.padding(horizontal = 16.dp),
         Alignment.CenterStart,
     ) {
-        Text(if (section == null) page else "$page · $section", color = Aether.Indigo, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(if (section == null) page else "$page · $section", color = Aether.Indigo, fontSize = AetherText.Body, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -277,8 +293,8 @@ internal fun LookPicker(active: String, onPick: (Look) -> Unit) {
                     .selectable(on, role = Role.RadioButton) { onPick(look) }.padding(8.dp),
             ) {
                 LookMini(look, Modifier.fillMaxWidth().height(116.dp))
-                Text(look.name, color = Aether.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
-                Text(look.blurb, color = Aether.Dim, fontSize = 12.sp, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(look.name, color = Aether.Text, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                Text(look.blurb, color = Aether.Dim, fontSize = AetherText.Caption, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -287,9 +303,9 @@ internal fun LookPicker(active: String, onPick: (Look) -> Unit) {
 /** A few grey blocks drawn the way the look lays out the Files tab. */
 @Composable
 private fun LookMini(look: Look, modifier: Modifier) {
-    @Composable fun Block(m: Modifier) = Box(m.clip(RoundedCornerShape(3.dp)).background(Color(0xFF2A2A33)))
+    @Composable fun Block(m: Modifier) = Box(m.clip(Corners.Small).background(Color(0xFF2A2A33)))
     val masonry = look.layout == Layout.GRID && look.values["gallery_style"] == "Masonry"
-    Column(modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFF050506)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.clip(Corners.Small).background(Color(0xFF050506)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when {
             look.layout == Layout.LIST -> repeat(8) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -324,8 +340,8 @@ internal fun Section(title: String) {
 @Composable
 internal fun Label(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(title, color = Aether.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        if (subtitle != null) Text(subtitle, color = Aether.Dim, fontSize = 12.sp)
+        Text(title, color = Aether.Text, fontSize = AetherText.Body, fontWeight = FontWeight.Medium)
+        if (subtitle != null) Text(subtitle, color = Aether.Dim, fontSize = AetherText.Caption)
     }
 }
 
@@ -366,14 +382,14 @@ internal fun <T> ChoiceRaw(title: String, subtitle: String?, options: List<Pair<
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { (value, label) ->
                 val on = value == selected
-                Box(Modifier.heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { pick(value) }, Alignment.Center) {
+                Box(Modifier.heightIn(min = TouchSize).selectable(on, role = Role.RadioButton) { pick(value) }, Alignment.Center) {
                     Text(
                         label,
                         color = if (on) Aether.Text else Aether.Sub,
-                        fontSize = 13.sp,
+                        fontSize = AetherText.Body,
                         fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) Aether.Hover else Aether.Card)
-                            .border(1.dp, if (on) Aether.Indigo else Color.Transparent, RoundedCornerShape(10.dp))
+                        modifier = Modifier.clip(Corners.Medium).background(if (on) Aether.Hover else Aether.Card)
+                            .border(1.dp, if (on) Aether.Indigo else Color.Transparent, Corners.Medium)
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
@@ -420,7 +436,7 @@ internal fun Swatches(title: String, setting: Settings.Setting<String>, preview:
         Row(Modifier.offset(x = (-8).dp).horizontalScroll(rememberScrollState())) {
             Aether.choices.forEach { (name, color) ->
                 val on = setting.value == name
-                Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { pick(name) }, Alignment.Center) {
+                Box(Modifier.size(TouchSize).selectable(on, role = Role.RadioButton) { pick(name) }, Alignment.Center) {
                     Box(
                         Modifier.size(32.dp).clip(CircleShape).background(color)
                             .border(if (on) 3.dp else 1.dp, if (on) Aether.Text else Aether.Border, CircleShape),
@@ -436,8 +452,8 @@ internal fun fmt(f: Float) = "%.2f".format(java.util.Locale.US, f).trimEnd('0').
 @Composable
 internal fun Action(title: String, subtitle: String, color: Color = Aether.Text, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(title, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Text(subtitle, color = Aether.Dim, fontSize = 12.sp)
+        Text(title, color = color, fontSize = AetherText.Body, fontWeight = FontWeight.Medium)
+        Text(subtitle, color = Aether.Dim, fontSize = AetherText.Caption)
     }
 }
 
@@ -445,27 +461,31 @@ internal fun Action(title: String, subtitle: String, color: Color = Aether.Text,
 @Composable
 internal fun HiddenScanToggle() {
     val context = LocalContext.current
-    val app = context.applicationContext as com.gray.player.App
-    Row(
-        Modifier.fillMaxWidth().clickable { toggleHiddenScan(context, app) }.padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Label("Include hidden and .nomedia folders", "Needs All files access; scans the phone's storage", Modifier.weight(1f))
-        Switch(
-            checked = Settings.scanHidden.value,
-            onCheckedChange = { toggleHiddenScan(context, app) },
-            colors = SwitchDefaults.colors(checkedTrackColor = Aether.Indigo, checkedThumbColor = Aether.Oled),
-        )
+    if (!remember { context.declares(android.Manifest.permission.MANAGE_EXTERNAL_STORAGE) }) return // not in the Play Store build
+    // Asked again each time Aether comes back, because the switch for it is in Android's settings.
+    val allowed = LocalAllFiles.current
+    Toggle(
+        "Include hidden and .nomedia folders",
+        if (Settings.scanHidden.value && !allowed) "Waiting for All files access: tap twice to open it again" else "Needs All files access; scans the phone's storage",
+        Settings.scanHidden,
+    )
+    var before by remember { mutableStateOf(Settings.scanHidden.value) }
+    LaunchedEffect(Settings.scanHidden.value) {
+        val on = Settings.scanHidden.value
+        if (on == before) return@LaunchedEffect
+        before = on
+        val app = context.applicationContext as App
+        when {
+            !on -> app.forgetHidden()
+            hasAllFiles() -> app.repository.refresh()
+            // Some phones have no page per app, only the list. Aether looks again on return.
+            else -> runCatching { context.startActivity(allFiles(Uri.parse("package:${context.packageName}"))) }
+                .recoverCatching { context.startActivity(allFiles(null)) }
+                .onFailure { Toast.makeText(context, "This phone has no setting for All files access", Toast.LENGTH_LONG).show() }
+        }
     }
 }
 
-private fun toggleHiddenScan(context: android.content.Context, app: com.gray.player.App) {
-    Settings.scanHidden.value = !Settings.scanHidden.value
-    if (Settings.scanHidden.value && !android.os.Environment.isExternalStorageManager()) {
-        context.startActivity(
-            android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-                .setData(android.net.Uri.parse("package:${context.packageName}")),
-        )
-    }
-    app.repository.refresh()
-}
+private fun allFiles(app: Uri?) =
+    if (app != null) Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, app)
+    else Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)

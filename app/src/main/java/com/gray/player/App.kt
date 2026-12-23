@@ -4,20 +4,33 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.imageLoader
 import coil3.request.crossfade
-import kotlinx.coroutines.Dispatchers
 import com.gray.player.browse.ThumbFetcher
 import com.gray.player.data.Store
+import com.gray.player.data.Updater
 import com.gray.player.data.VideoRepository
+import com.gray.player.network.SmbServers
+import com.gray.player.player.OnlineSubtitles
+import kotlinx.coroutines.Dispatchers
 
 class App : Application(), SingletonImageLoader.Factory {
-    val repository by lazy { VideoRepository(this) }
     val store by lazy { Store(this) }
-    val servers by lazy { com.gray.player.network.SmbServers(this) }
+    val repository by lazy { VideoRepository(this, onRead = store::adopt) }
+    val servers by lazy { SmbServers(this) }
+    val updater by lazy { Updater(this) }
+    val subtitles by lazy { OnlineSubtitles(this) }
 
     override fun onCreate() {
         super.onCreate()
         Settings.init(this)
+    }
+
+    /** After the hidden folders are off again: their file list goes with the next scan, and their pictures here. */
+    fun forgetHidden() {
+        repository.refresh()
+        imageLoader.memoryCache?.clear()
+        Thread { imageLoader.diskCache?.clear() }.start()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

@@ -33,11 +33,21 @@ data class EngineState(
     /** Subtitle tracks in the file plus any loaded by hand, and the one showing (null = off). */
     val subtitles: List<SubTrack> = emptyList(),
     val subtitle: String? = null,
+    /** Sound tracks in the file, and the one playing. */
+    val audios: List<SubTrack> = emptyList(),
+    val audio: String? = null,
     /** Media3 only: the subtitle text to draw now (mpv draws its own with libass). */
     val cue: String? = null,
 )
 
 data class SubTrack(val id: String, val label: String)
+
+/** "Commentary · English · 5.1": what a file says about a track, or its number when it says nothing. */
+fun trackLabel(title: String?, language: String?, channels: Int, number: Int): String {
+    val lang = language?.takeUnless { it.isBlank() || it == "und" }?.let { java.util.Locale.forLanguageTag(it).displayLanguage }
+    val sound = when (channels) { 0 -> null; 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "$channels channels" }
+    return listOfNotNull(title?.ifBlank { null } ?: if (lang == null) "Track $number" else null, lang, sound).joinToString(" · ")
+}
 
 /**
  * Lets one seek finish before the next starts, keeping only the newest position. Without it every finger
@@ -108,16 +118,27 @@ interface Engine {
 
     fun selectSubtitle(id: String?)
     fun addSubtitle(uri: Uri)
+    fun selectAudio(id: String)
 
-    /** Only mpv can shift subtitle timing. */
-    val canDelaySubtitles: Boolean get() = false
+    /** How much louder than the file, 1 to 3 times. Loud parts may crackle, more so in mpv, which has no limiter in this build. */
+    fun setBoost(times: Float)
+
+    /** Off while only the sound is wanted, with the app in the background: nothing gets decoded for a screen nobody sees. */
+    fun setVideo(on: Boolean)
+
+    /** Takes over the subtitle font, colour, size and place from Settings. */
+    fun styleSubtitles() {}
+
+    /** Only mpv can shift sound and subtitles against the picture. */
+    val canShift: Boolean get() = false
     fun setSubtitleDelay(ms: Long) {}
+    fun setAudioDelay(ms: Long) {}
 }
 
-/** The file name behind a content:// or file:// address, for labels and type guesses. */
-fun displayName(context: android.content.Context, uri: Uri): String =
+/** The file name behind a content:// or file:// address, for titles and type guesses. */
+fun displayName(context: android.content.Context, uri: Uri): String? =
     runCatching {
         context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
-    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Subtitles"
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')

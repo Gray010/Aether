@@ -1,7 +1,7 @@
 package com.gray.player.browse
 
-import com.gray.player.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,34 +9,34 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import com.gray.player.AetherText
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.gray.player.AetherText
+import com.gray.player.Settings
 
 /**
  * A slim seek line (3 dp, grows a little while dragging) instead of Material's thick slider. [height] is the touch
@@ -97,7 +97,7 @@ fun SeekBar(
         }
         if (dragging && label != null) {
             Text(
-                label(fraction.coerceIn(0f, 1f)), color = Color.White, fontSize = AetherText.Label, fontWeight = FontWeight.Medium,
+                label(fraction.coerceIn(0f, 1f)), color = Color.White, fontSize = AetherText.Caption, fontWeight = FontWeight.Medium,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     // Centred over the thumb, kept inside the bar's width, floating above its top edge.
@@ -106,7 +106,7 @@ fun SeekBar(
                         val x = (boxWidth * fraction.coerceIn(0f, 1f) - p.width / 2f).toInt().coerceIn(0, (boxWidth - p.width).coerceAtLeast(0))
                         layout(p.width, p.height) { p.place(x, -p.height - 4.dp.roundToPx()) }
                     }
-                    .clip(RoundedCornerShape(50))
+                    .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.6f))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             )

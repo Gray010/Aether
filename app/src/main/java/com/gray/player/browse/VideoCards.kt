@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -50,12 +50,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.gray.player.Aether
+import com.gray.player.AetherText
 import com.gray.player.Condensed
-import com.gray.player.iconSize
+import com.gray.player.Corners
 import com.gray.player.Settings
+import com.gray.player.TouchSize
 import com.gray.player.data.Folder
 import com.gray.player.data.Progress
 import com.gray.player.data.Video
+import com.gray.player.data.title
+import com.gray.player.iconSize
 
 val TileShape get() = RoundedCornerShape(Settings.cornerRadius.value.dp)
 val CardShape get() = RoundedCornerShape((Settings.cornerRadius.value + 2).dp)
@@ -104,15 +108,15 @@ fun Thumbnail(
         }
         if (showLengthBadge(Settings.lengthBadge.value, video.durationMs, detailsShown)) {
             Text(
-                formatDuration(video.durationMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(5.dp))
+                formatDuration(video.durationMs), color = Color.White, fontSize = AetherText.Caption, fontWeight = FontWeight.Medium,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(Corners.Small)
                     .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 1.dp),
             )
         }
         if (selected == null && Settings.newMarker.value == "Tag" && isNew(video, progress)) {
             Text(
-                "NEW", color = Aether.Oled, fontSize = 12.sp, fontFamily = Condensed, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp))
+                "NEW", color = Aether.Oled, fontSize = AetherText.Caption, fontFamily = Condensed, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(Corners.Small)
                     .background(Aether.Indigo).padding(horizontal = 6.dp, vertical = 3.dp),
             )
         }
@@ -193,7 +197,7 @@ fun ParentLabel(parent: String) {
 
 @Composable
 internal fun MoreButton(onClick: () -> Unit, label: String = "More") {
-    IconButton(onClick = onClick, modifier = Modifier.size(maxOf(iconSize(30), 48.dp))) {
+    IconButton(onClick = onClick, modifier = Modifier.size(maxOf(iconSize(30), TouchSize))) {
         Icon(Icons.Filled.MoreVert, label, tint = Aether.Sub, modifier = Modifier.size(iconSize(18)))
     }
 }
@@ -215,7 +219,7 @@ fun VideoTile(
     val context = LocalContext.current
     val cards = Settings.galleryStyle.value == "Cards"
     val labels = Settings.labels.value
-    val title = video.name.substringBeforeLast('.')
+    val title = video.title
     val inset = if (cards) Settings.cardPadding.value.dp else 2.dp
     Column(
         modifier.clip(TileShape).then(if (cards) Modifier.background(Aether.Card) else Modifier)
@@ -228,10 +232,10 @@ fun VideoTile(
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
-                        .padding(start = 8.dp, end = 48.dp, top = 14.dp, bottom = 8.dp),
+                        .padding(start = 8.dp, end = TouchSize, top = 14.dp, bottom = 8.dp),
                 ) {
                     Text(
-                        title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        title, color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium,
                         maxLines = Settings.titleLines.value, overflow = TextOverflow.Ellipsis,
                     )
                     val meta = videoMeta(video, progress, Formatter.formatShortFileSize(context, video.size))
@@ -284,7 +288,7 @@ fun VideoRow(
         Thumbnail(video, progress, Modifier.width(Settings.listThumbWidth.value.dp), radius = minOf(Settings.cornerRadius.value, 10).dp, selected = selected, detailsShown = Settings.tileDetails.value != "None")
         Spacer(Modifier.width(12.dp))
         TitleAndMeta(
-            video.name.substringBeforeLast('.'),
+            video.title,
             videoMeta(video, progress, Formatter.formatShortFileSize(context, video.size)),
             Modifier.weight(1f),
             maxLines = Settings.titleLines.value,
@@ -295,15 +299,15 @@ fun VideoRow(
     }
 }
 
-/** Square tile with a coloured folder icon, so folders read as folders at a glance. */
+/** Square tile with a folder icon, in the accent colour when the folder has something [new]. */
 @Composable
-fun FolderIconBox(folder: Folder, size: Dp, iconSize: Dp, radius: Dp = 11.dp) {
+fun FolderIconBox(new: Boolean, size: Dp, iconSize: Dp, radius: Dp = 12.dp) {
     val shape = RoundedCornerShape(radius)
     Box(
         Modifier.size(size).clip(shape).background(Aether.Pill).border(1.dp, Aether.Border, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(AppIcons.Folder, null, tint = Aether.folderColor(folder.name), modifier = Modifier.size(iconSize))
+        Icon(AppIcons.Folder, null, tint = Aether.folderTint(new), modifier = Modifier.size(iconSize))
     }
 }
 
@@ -328,7 +332,7 @@ fun FolderTile(
     Column(
         modifier.clip(TileShape).combinedClickable(onClick = onClick, onLongClick = onMore).alpha(if (hidden) 0.45f else 1f),
     ) {
-        FolderArt(folder)
+        FolderArt(folder, new = unwatched > 0)
         Row(Modifier.padding(start = 2.dp, top = 8.dp), verticalAlignment = Alignment.Top) {
             TitleAndMeta(
                 folder.name,
@@ -343,13 +347,13 @@ fun FolderTile(
 
 /** A folder's picture, in the style picked in Settings: icon, cover, stack of covers, or a 2×2 mosaic. */
 @Composable
-fun FolderArt(folder: Folder) {
+fun FolderArt(folder: Folder, new: Boolean) {
     val style = Settings.folderStyle.value
     val tile = Modifier.fillMaxWidth().aspectRatio(Settings.folderRatio).clip(TileShape).background(Aether.Card)
         .border(1.dp, Aether.Border, TileShape)
     val badge = @Composable { m: Modifier ->
-        Box(m.padding(6.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(5.dp)) {
-            Icon(AppIcons.Folder, null, tint = Aether.folderColor(folder.name), modifier = Modifier.size(iconSize(Settings.folderBadge.value)))
+        Box(m.padding(6.dp).clip(Corners.Small).background(Color.Black.copy(alpha = 0.55f)).padding(5.dp)) {
+            Icon(AppIcons.Folder, null, tint = Aether.folderTint(new), modifier = Modifier.size(iconSize(Settings.folderBadge.value)))
         }
     }
     when (style) {
@@ -381,7 +385,7 @@ fun FolderArt(folder: Folder) {
             badge(Modifier.align(Alignment.BottomStart))
         }
         else -> Box(tile, contentAlignment = Alignment.Center) {
-            Icon(AppIcons.Folder, null, tint = Aether.folderColor(folder.name), modifier = Modifier.size(iconSize(38)))
+            Icon(AppIcons.Folder, null, tint = Aether.folderTint(new), modifier = Modifier.size(iconSize(38)))
         }
     }
 }
@@ -395,7 +399,7 @@ fun FolderRow(folder: Folder, hidden: Boolean, unwatched: Int, onClick: () -> Un
             .combinedClickable(onClick = onClick, onLongClick = onMore).alpha(if (hidden) 0.45f else 1f).padding(Settings.cardPadding.value.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FolderIconBox(folder, iconSize(44), iconSize(24))
+        FolderIconBox(unwatched > 0, iconSize(44), iconSize(24))
         Spacer(Modifier.width(12.dp))
         TitleAndMeta(
             folder.name,

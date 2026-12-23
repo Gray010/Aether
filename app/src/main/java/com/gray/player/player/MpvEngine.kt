@@ -1,7 +1,15 @@
 package com.gray.player.player
 
 import com.gray.player.Settings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.util.Log
+import androidx.core.content.ContextCompat
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -10,6 +18,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import dev.jdtech.mpv.MPVLib
 import java.util.Locale
+import kotlin.math.log10
 import dev.jdtech.mpv.MPVLib.MpvFormat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +31,8 @@ class MpvEngine(
     private val uri: Uri,
     override val decoder: Decoder,
     startMs: Long,
+    /** Load and show the first frame, but wait for play(). */
+    startPaused: Boolean = false,
 ) : Engine, MPVLib.EventObserver {
     override val kind = EngineKind.MPV
     private val _state = MutableStateFlow(EngineState())
@@ -49,14 +60,22 @@ class MpvEngine(
     // Direct-to-surface decoding is the most battery-friendly path; the other modes render with GL.
     private val vo = if (decoder == Decoder.HARDWARE) "mediacodec_embed" else "gpu"
 
+    /** Options this libmpv refused: an update of the library changes such things without any other sign. */
+    var refused: List<String> = emptyList()
+        private set
+
+    private fun MPVLib.option(name: String, value: String) {
+        if (setOptionString(name, value) < 0) { refused += name; Log.w("mpv", "Refused option $name=$value") }
+    }
+
     private val mpv = (MPVLib.create(context) ?: error("libmpv failed to start")).apply {
         // Quality extras are opt-in: they cost battery and heat.
-        setOptionString("profile", if (Settings.mpvHighQuality.value) "high-quality" else "fast")
-        if (Settings.mpvDeband.value) setOptionString("deband", "yes")
-        setOptionString("vo", vo)
-        setOptionString("gpu-context", "android")
-        setOptionString("opengl-es", "yes")
-        setOptionString(
+        option("profile", if (Settings.mpvHighQuality.value) "high-quality" else "fast")
+        if (Settings.mpvDeband.value) option("deband", "yes")
+        option("vo", vo)
+        option("gpu-context", "android")
+        option("opengl-es", "yes")
+        option(
             "hwdec",
             when (decoder) {
                 Decoder.HARDWARE -> "mediacodec"
@@ -64,19 +83,44 @@ class MpvEngine(
                 Decoder.SOFTWARE -> "no"
             },
         )
-        setOptionString("hwdec-codecs", "all")
-        setOptionString("ao", "audiotrack,opensles")
-        setOptionString("keep-open", "yes")
-        setOptionString("idle", "yes")
-        setOptionString("force-window", "no")
-        setOptionString("input-default-bindings", "no")
-        setOptionString("demuxer-max-bytes", "${64 * 1024 * 1024}")
-        if (startMs > 0) setOptionString("start", seconds(startMs))
-        setOptionString("sid", if (Settings.subtitlesOn.value) "auto" else "no")
-        setOptionString("slang", Locale.getDefault().language)
-        setOptionString("sub-scale", String.format(Locale.US, "%.2f", Settings.subtitleScale.value))
+        option("hwdec-codecs", "all")
+        option("ao", "audiotrack,opensles")
+        option("keep-open", "yes")
+        option("idle", "yes")
+        option("force-window", "no")
+        option("input-default-bindings", "no")
+        option("demuxer-max-bytes", "${64 * 1024 * 1024}")
+        if (startMs > 0) option("start", seconds(startMs))
+        option("sid", if (Settings.subtitlesOn.value) "auto" else "no")
+        option("slang", Locale.getDefault().language)
+        option("sub-scale", String.format(Locale.US, "%.2f", Settings.subtitleScale.value))
+        if (startPaused) option("pause", "yes")
         init()
     }
+
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private var muted = false
+    /** Paused for a call or another app's sound, so it goes on by itself afterwards. */
+    private var interrupted = false
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+        .setOnAudioFocusChangeListener(::onFocus, handler)
+        .build()
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = pause()
+    }
+
+    private fun onFocus(change: Int) {
+        if (released) return
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> pause()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (_state.value.playing) { interrupted = true; hold(true) }
+            AudioManager.AUDIOFOCUS_GAIN -> if (interrupted) { interrupted = false; hold(false) }
+        }
+    }
+
+    /** Silent playback leaves music from other apps alone. */
+    private fun mayPlay() = muted || audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_FAILED
 
     override val positionMs: Long get() = position
 
@@ -90,8 +134,10 @@ class MpvEngine(
                 mpv.attachSurface(holder.surface)
                 mpv.setOptionString("force-window", "yes")
                 mpv.setPropertyString("vo", vo)
+                if (videoOff) { videoOff = false; mpv.setPropertyString("vid", "auto") }
                 if (!loaded) {
                     loaded = true
+                    if (mpv.getPropertyBoolean("pause") != true && !mayPlay()) hold(true)
                     mpv.command(arrayOf("loadfile", source()))
                 }
             }
@@ -132,10 +178,32 @@ class MpvEngine(
         mpv.observeProperty("decoder-frame-drop-count", MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("track-list", MpvFormat.MPV_FORMAT_NONE)
         mpv.observeProperty("sid", MpvFormat.MPV_FORMAT_STRING)
+        mpv.observeProperty("aid", MpvFormat.MPV_FORMAT_STRING)
+        ContextCompat.registerReceiver(context, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
-    override fun play() = mpv.setPropertyBoolean("pause", false)
-    override fun pause() = mpv.setPropertyBoolean("pause", true)
+    private fun hold(on: Boolean) = mpv.setPropertyBoolean("pause", on)
+
+    override fun play() {
+        interrupted = false
+        if (!mayPlay()) return
+        // At the end mpv has nothing left to play; Media3 also starts over here.
+        if (_state.value.ended) seekTo(0)
+        hold(false)
+    }
+
+    override fun pause() {
+        interrupted = false
+        hold(true)
+    }
+
+    private var videoOff = false
+
+    override fun setVideo(on: Boolean) {
+        if (!on) { videoOff = true; mpv.setPropertyString("vid", "no") }
+        // The picture needs its surface first; without one, surfaceCreated turns it on.
+        else if (videoOff && current != null) { videoOff = false; mpv.setPropertyString("vid", "auto") }
+    }
 
     override fun seekTo(ms: Long, exact: Boolean) {
         if (released) return
@@ -149,7 +217,7 @@ class MpvEngine(
                 scrubbing = true
                 shownMs = before
                 resumeAfterScrub = _state.value.playing
-                pause()
+                hold(true)
             }
             previews.offer(ms)
             return
@@ -158,7 +226,7 @@ class MpvEngine(
         mpv.command(arrayOf("seek", seconds(ms), "absolute+exact"))
         if (scrubbing) {
             scrubbing = false
-            if (resumeAfterScrub) play()
+            if (resumeAfterScrub) hold(false)
         }
     }
 
@@ -188,17 +256,36 @@ class MpvEngine(
         mpv.setPropertyDouble("speed", speed.toDouble())
     }
 
-    override fun setMuted(muted: Boolean) = mpv.setPropertyBoolean("mute", muted)
+    override fun setMuted(muted: Boolean) {
+        this.muted = muted
+        mpv.setPropertyBoolean("mute", muted)
+        if (!muted && _state.value.playing && !mayPlay()) hold(true)
+    }
 
     override fun release() {
         if (released) return
         released = true
         handler.removeCallbacks(settleDrag)
+        context.unregisterReceiver(unplugged)
+        audio.abandonAudioFocusRequest(focus)
         mpv.removeObserver(this)
         mpv.destroy()
     }
 
-    override val canDelaySubtitles get() = true
+    override val canShift get() = true
+
+    override fun selectAudio(id: String) = mpv.setPropertyString("aid", id)
+
+    override fun setAudioDelay(ms: Long) = mpv.setPropertyDouble("audio-delay", ms / 1000.0)
+
+    override fun setBoost(times: Float) = mpv.setPropertyDouble("volume-gain", 20 * log10(times.toDouble()))
+
+    override fun styleSubtitles() {
+        mpv.setPropertyString("sub-font", SubtitleStyle.fontFamily)
+        mpv.setPropertyString("sub-color", SubtitleStyle.hex)
+        mpv.setPropertyString("sub-pos", "${100 - Settings.subtitlePosition.value}")
+        mpv.setPropertyString("sub-scale", String.format(Locale.US, "%.2f", Settings.subtitleScale.value))
+    }
 
     override fun selectSubtitle(id: String?) = mpv.setPropertyString("sid", id ?: "no")
 
@@ -207,7 +294,7 @@ class MpvEngine(
             "content" -> context.contentResolver.openFileDescriptor(uri, "r")?.let { "fd://${it.detachFd()}" } ?: return
             else -> uri.path ?: return
         }
-        mpv.command(arrayOf("sub-add", path, "select", displayName(context, uri).substringBeforeLast('.')))
+        mpv.command(arrayOf("sub-add", path, "select", displayName(context, uri).orEmpty().substringBeforeLast('.')))
     }
 
     override fun setSubtitleDelay(ms: Long) = mpv.setPropertyDouble("sub-delay", ms / 1000.0)
@@ -215,17 +302,18 @@ class MpvEngine(
     override fun eventProperty(property: String) {
         if (property != "track-list" || released) return
         val count = mpv.getPropertyInt("track-list/count") ?: 0
-        val subs = (0 until count).filter { mpv.getPropertyString("track-list/$it/type") == "sub" }.map { i ->
+        fun tracks(type: String) = (0 until count).filter { mpv.getPropertyString("track-list/$it/type") == type }.map { i ->
             val id = mpv.getPropertyInt("track-list/$i/id") ?: i
-            val title = mpv.getPropertyString("track-list/$i/title")
-            val lang = mpv.getPropertyString("track-list/$i/lang")?.let { Locale.forLanguageTag(it).displayLanguage }
-            SubTrack("$id", listOfNotNull(title, lang).joinToString(" · ").ifEmpty { "Track $id" })
+            fun of(name: String) = mpv.getPropertyString("track-list/$i/$name")
+            SubTrack("$id", trackLabel(of("title"), of("lang"), if (type == "audio") mpv.getPropertyInt("track-list/$i/demux-channel-count") ?: 0 else 0, id))
         }
-        _state.update { it.copy(subtitles = subs) }
+        _state.update { it.copy(subtitles = tracks("sub"), audios = tracks("audio")) }
     }
 
     override fun eventProperty(property: String, value: String) {
-        if (property == "sid") _state.update { it.copy(subtitle = value.takeUnless { v -> v == "no" || v.isBlank() }) }
+        val id = value.takeUnless { it == "no" || it.isBlank() }
+        if (property == "sid") _state.update { it.copy(subtitle = id) }
+        if (property == "aid") _state.update { it.copy(audio = id) }
     }
 
     override fun eventProperty(property: String, value: Double) {
@@ -237,8 +325,9 @@ class MpvEngine(
 
     override fun eventProperty(property: String, value: Long) {
         when (property) {
-            "video-params/w" -> _state.update { it.copy(videoWidth = value.toInt()) }
-            "video-params/h" -> _state.update { it.copy(videoHeight = value.toInt()) }
+            // Nothing to show in the background isn't a new size.
+            "video-params/w" -> if (value > 0) _state.update { it.copy(videoWidth = value.toInt()) }
+            "video-params/h" -> if (value > 0) _state.update { it.copy(videoHeight = value.toInt()) }
             "frame-drop-count", "decoder-frame-drop-count" -> {
                 val delta = value - (lastDrops.put(property, value) ?: value)
                 if (delta > 0) _state.update { it.copy(dropped = it.dropped + delta.toInt()) }

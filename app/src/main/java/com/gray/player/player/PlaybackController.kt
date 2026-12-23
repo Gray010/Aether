@@ -7,12 +7,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.gray.player.Settings
 import com.gray.player.data.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,10 +48,25 @@ class PlaybackController(
         private set
     var uri by mutableStateOf<Uri?>(null)
         private set
-    /** Subtitle files loaded by hand, and the sync shift; both survive engine switches. */
+    /** What this video's progress is saved under; see [com.gray.player.data.Video.key]. */
+    var key by mutableStateOf<String?>(null)
+        private set
+    /** Subtitle files loaded by hand, the sync shifts and the volume boost; all survive engine switches. */
     private val externalSubs = mutableListOf<Uri>()
     var subtitleDelayMs by mutableStateOf(0L)
         private set
+    var audioDelayMs by mutableStateOf(0L)
+        private set
+    var boost by mutableFloatStateOf(1f)
+        private set
+    /** Tracks picked by hand, by their place in the list, because each engine numbers them its own way; -1 is no subtitles. */
+    private var audioPick: Int? = null
+    private var subtitlePick: Int? = null
+    /** Not started yet, or paused: another engine for this video shouldn't start by itself either. */
+    private var waiting = false
+    /** How long this video has really played since it was loaded. */
+    private var playedMs = 0L
+    private val session = PlaybackSession(context, this)
     private var watchJob: Job? = null
     private var loadJob: Job? = null
     private var probe: Probe? = null
@@ -59,14 +79,18 @@ class PlaybackController(
     private val power = context.getSystemService(PowerManager::class.java)
 
     init {
-        power.addThermalStatusListener(context.mainExecutor, thermalListener)
+        // Throws where the system has no heat reports; playing goes on without them.
+        runCatching { power.addThermalStatusListener(context.mainExecutor, thermalListener) }
     }
 
-    fun load(data: Uri, name: String, fromStart: Boolean = false) {
+    /** [play] false shows the first frame and waits. */
+    fun load(data: Uri, name: String, fromStart: Boolean = false, key: String = data.toString(), play: Boolean = true) {
         if (uri != null) savePosition()
         uri = data
         title = name
-        val key = data.toString()
+        this.key = key
+        waiting = !play
+        playedMs = 0
         val start = if (fromStart || Settings.resumeMode.value == "Start") 0L else store.resumePosition(key)
         loadJob?.cancel()
         watchJob?.cancel()
@@ -76,7 +100,12 @@ class PlaybackController(
         failed.clear()
         settled = store.enginePick("settled:${pickKey()}") == "1"
         externalSubs.clear()
+        externalSubs += SubtitleFiles.saved(context, key)
         subtitleDelayMs = 0
+        audioDelayMs = 0
+        boost = 1f
+        audioPick = null
+        subtitlePick = null
         speed = 1f
         mutePending = true
         loadJob = scope.launch {
@@ -142,18 +171,45 @@ class PlaybackController(
         engine?.release()
         tried += kind to decoder
         val next = when (kind) {
-            EngineKind.MPV -> MpvEngine(context, target, decoder, startMs)
-            else -> Media3Engine(context, target, decoder, startMs, store.badDecoders)
+            EngineKind.MPV -> MpvEngine(context, target, decoder, startMs, waiting)
+            else -> Media3Engine(context, target, decoder, startMs, store.badDecoders, waiting)
         }
         engine = next
+        if (away) next.setVideo(false)
         next.setMuted(muted)
         if (speed != 1f) next.setSpeed(speed)
         externalSubs.forEach(next::addSubtitle)
         if (subtitleDelayMs != 0L) next.setSubtitleDelay(subtitleDelayMs)
+        if (audioDelayMs != 0L) next.setAudioDelay(audioDelayMs)
+        if (boost != 1f) next.setBoost(boost)
         watchJob = scope.launch {
+            launch { follow(next) }
+            launch {
+                snapshotFlow { listOf(SubtitleStyle.fontFamily, SubtitleStyle.hex, Settings.subtitlePosition.value, Settings.subtitleScale.value) }
+                    .collect { next.styleSubtitles() }
+            }
+            launch {
+                audioPick?.let { i -> next.selectAudio(next.state.first { it.audios.size > i }.audios[i].id) }
+                subtitlePick?.let { i -> next.selectSubtitle(if (i < 0) null else next.state.first { it.subtitles.size > i }.subtitles[i].id) }
+            }
             val s = next.state.first { it.error != null || (it.stutter && Settings.switchOnStutter.value && !settled) }
             if (s.error != null) onError(next, s)
             else if (!onStutter(next)) onError(next, next.state.first { it.error != null })
+        }
+    }
+
+    /** Counts what is really watched, and saves the place every few seconds, so a crash costs next to nothing. */
+    private suspend fun follow(e: Engine) {
+        var began = false
+        e.state.map { it.playing }.distinctUntilChanged().collectLatest { playing ->
+            session.update()
+            began = began || playing
+            waiting = staysPaused(waiting, began, e.state.value)
+            while (playing) {
+                delay(1_000)
+                playedMs += 1_000
+                if (playedMs % 5_000 == 0L) savePosition()
+            }
         }
     }
 
@@ -174,7 +230,7 @@ class PlaybackController(
     /** Steps to the next decoder; false when it stays on this one. */
     private fun onStutter(from: Engine): Boolean {
         if (choice != EngineKind.AUTO) {
-            notice = "Stuttering. Pick Auto in the gear menu to let Aether find a better decoder"
+            notice = "Stuttering. Pick Auto under ⋮ > Engine to let Aether find a better decoder"
             return false
         }
         val p = probe
@@ -196,8 +252,8 @@ class PlaybackController(
         return true
     }
 
-    /** Where picks for this video are saved. Links to SMB files change every run, so those go by name. */
-    private fun pickKey() = uri?.let { if (it.host == "127.0.0.1") "smb:$title" else it.toString() }.orEmpty()
+    /** Where picks for this video are saved. */
+    private fun pickKey() = key.orEmpty()
 
     private fun rememberPick(pick: Pair<EngineKind, Decoder>, forType: Boolean) {
         if (!Settings.rememberEngine.value) return
@@ -230,9 +286,12 @@ class PlaybackController(
 
     fun savePosition() {
         val e = engine ?: return
-        val key = uri?.toString() ?: return
+        val key = key ?: return
         val duration = e.state.value.durationMs
-        store.savePosition(key, if (e.state.value.ended) duration else e.positionMs, duration)
+        if (playedMs == 0L) return
+        val played = countsAsWatched(playedMs, duration)
+        // A look at a new video leaves no trace; one that was already begun keeps its place up to date.
+        if (played || store.progress.value[key] != null) store.savePosition(key, if (e.state.value.ended) duration else e.positionMs, duration, played)
     }
 
     fun addSubtitle(file: Uri) {
@@ -240,9 +299,43 @@ class PlaybackController(
         engine?.addSubtitle(file)
     }
 
-    fun shiftSubtitles(byMs: Long) {
-        subtitleDelayMs += byMs
-        engine?.setSubtitleDelay(subtitleDelayMs)
+    /** Null puts the subtitles back in time. */
+    fun shiftSubtitles(byMs: Long?) {
+        subtitleDelayMs = if (byMs == null) 0 else subtitleDelayMs + byMs
+        if (canShift()) engine?.setSubtitleDelay(subtitleDelayMs)
+    }
+
+    /** Later sound for more, earlier for less; null puts it back in time. */
+    fun shiftAudio(byMs: Long?) {
+        audioDelayMs = if (byMs == null) 0 else audioDelayMs + byMs
+        if (canShift()) engine?.setAudioDelay(audioDelayMs)
+    }
+
+    /** Media3 can't shift anything, so the first shift moves the video to mpv, which then starts with it. */
+    private fun canShift(): Boolean {
+        val e = engine ?: return false
+        if (e.canShift) return true
+        notice = "Switched to mpv, which can shift sound and subtitles"
+        open(EngineKind.MPV, Decoder.HARDWARE_COMPATIBLE, e.positionMs)
+        return false
+    }
+
+    fun raiseVolume(times: Float) {
+        boost = times
+        engine?.setBoost(times)
+        if (times > 1f) muted = false
+    }
+
+    fun selectAudio(id: String) {
+        val e = engine ?: return
+        audioPick = e.state.value.audios.indexOfFirst { it.id == id }
+        e.selectAudio(id)
+    }
+
+    fun selectSubtitle(id: String?) {
+        val e = engine ?: return
+        subtitlePick = e.state.value.subtitles.indexOfFirst { it.id == id }
+        e.selectSubtitle(id)
     }
 
     fun pause() {
@@ -250,12 +343,47 @@ class PlaybackController(
         engine?.pause()
     }
 
+    /** The app is out of sight and only the sound goes on. */
+    private var away = false
+
+    /** While the app can still be seen: a service may only start from there. */
+    fun onPause(finishing: Boolean) {
+        if (!finishing && Settings.backgroundPlay.value && engine?.state?.value?.playing == true) PlaybackService.start(context, this)
+    }
+
+    fun onStop() {
+        if (PlaybackService.playing !== this) return pause()
+        savePosition()
+        away = true
+        engine?.setVideo(false)
+    }
+
+    fun onResume() {
+        PlaybackService.stop(context, this)
+        if (away) engine?.setVideo(true)
+        away = false
+    }
+
+    internal val sessionToken get() = session.token
+
     fun release() {
         savePosition()
+        PlaybackService.stop(context, this)
+        session.release()
         loadJob?.cancel()
         watchJob?.cancel()
-        power.removeThermalStatusListener(thermalListener)
+        runCatching { power.removeThermalStatusListener(thermalListener) }
         engine?.release()
         engine = null
     }
+}
+
+/** Whether so much was watched that the video belongs under "Continue watching": 15 seconds, or a quarter of a short clip. */
+internal fun countsAsWatched(playedMs: Long, durationMs: Long) = playedMs >= minOf(15_000, durationMs / 4)
+
+/** Whether the next engine should start paused: yes after a pause, not after an engine that [began] stopped on an error. */
+internal fun staysPaused(before: Boolean, began: Boolean, now: EngineState): Boolean = when {
+    now.playing -> false
+    began && now.error == null -> true
+    else -> before
 }

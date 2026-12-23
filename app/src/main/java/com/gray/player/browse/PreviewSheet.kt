@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -56,15 +58,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import coil3.compose.AsyncImage
 import com.gray.player.Aether
+import com.gray.player.AetherText
+import com.gray.player.Corners
 import com.gray.player.Settings
+import com.gray.player.TouchSize
 import com.gray.player.data.Video
 import com.gray.player.videoAccent
 import kotlinx.coroutines.delay
@@ -80,7 +87,8 @@ class SheetActions(
     val onShare: () -> Unit,
     val onRename: () -> Unit,
     val onMove: () -> Unit,
-    val onSelect: () -> Unit,
+    /** null where several can't be chosen at once. */
+    val onSelect: (() -> Unit)?,
     val onDelete: () -> Unit,
 )
 
@@ -90,7 +98,8 @@ class SheetActions(
 fun PreviewSheet(video: Video, favorite: Boolean, watched: Boolean, resumeMs: Long, actions: SheetActions, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val player = remember(video.uri) {
-        ExoPlayer.Builder(context).build().apply {
+        // The next decoder when the best one is taken, by the player for example.
+        ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true)).build().apply {
             volume = 0f
             repeatMode = Player.REPEAT_MODE_ONE
             setSeekParameters(SeekParameters.EXACT)
@@ -99,12 +108,15 @@ fun PreviewSheet(video: Video, favorite: Boolean, watched: Boolean, resumeMs: Lo
             playWhenReady = Settings.previewAutoplay.value
         }
     }
+    var moving by remember(video.uri) { mutableStateOf(false) }
     // Keep the clip's real shape: MediaStore sizes can miss rotation, so trust the decoder once it reports.
     var ratio by remember(video.uri) {
         mutableFloatStateOf(if (video.width > 0 && video.height > 0) video.width.toFloat() / video.height else 16f / 9f)
     }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() { moving = true }
+            override fun onPlayerError(error: PlaybackException) { moving = false } // the still picture stays
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
@@ -148,6 +160,7 @@ fun PreviewSheet(video: Video, favorite: Boolean, watched: Boolean, resumeMs: Lo
                         factory = { TextureView(it).also(player::setVideoTextureView) },
                         modifier = Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < box),
                     )
+                    if (!moving) AsyncImage(Thumb(video.uri), null, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize())
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
                     SeekBar(
                         fraction = fraction,
@@ -159,7 +172,7 @@ fun PreviewSheet(video: Video, favorite: Boolean, watched: Boolean, resumeMs: Lo
                             player.seekTo((it * player.duration.coerceAtLeast(video.durationMs)).toLong())
                         },
                         onSeekEnd = { dragging = false; player.setScrubbingModeEnabled(false) },
-                        color = accent, height = 48.dp,
+                        color = accent, height = TouchSize,
                         label = { formatDuration((it * player.duration.coerceAtLeast(video.durationMs)).toLong()) },
                         modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp),
                     )
@@ -201,10 +214,10 @@ internal fun SheetBody(
                         interactionSource = null, indication = null,
                     ) { state.rest = if (open) Rest.Closed else Rest.Open },
                     Alignment.Center,
-                ) { Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Aether.BorderHi)) }
+                ) { Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Aether.BorderHi)) }
                 picture()
                 Text(
-                    video.name, color = Aether.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                    video.name, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp),
                 )
                 // Equal ends keep Play exactly in the middle.
@@ -212,18 +225,18 @@ internal fun SheetBody(
                     val expanded = details && open
                     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
                     Row(
-                        Modifier.width(76.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                        Modifier.width(76.dp).heightIn(min = TouchSize).clip(Corners.Medium)
                             .clickable(role = Role.Button) {
                                 if (expanded) state.rest = Rest.Closed else { details = true; state.rest = Rest.Details }
                             }
                             .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Details", color = Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text("Details", color = Aether.Sub, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, maxLines = 1)
                         Icon(AppIcons.DownLine, null, tint = Aether.Sub, modifier = Modifier.padding(start = 2.dp).size(18.dp).rotate(turn))
                     }
                     Row(
-                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(accent)
+                        Modifier.weight(1f).heightIn(min = TouchSize).clip(CircleShape).background(accent)
                             .clickable(role = Role.Button, onClick = actions.onPlay).padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -231,12 +244,12 @@ internal fun SheetBody(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             if (resumeMs > 0) "Resume ${formatDuration(resumeMs)}" else "Play",
-                            color = Aether.Oled, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            color = Aether.Oled, fontSize = AetherText.Body, fontWeight = FontWeight.Bold, maxLines = 1,
                         )
                     }
                     Box(Modifier.width(76.dp), Alignment.CenterEnd) {
                         // The icon itself, not its 48 dp tap area, ends on the 16 dp edge.
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = actions.onDelete), Alignment.CenterEnd) {
+                        Box(Modifier.size(TouchSize).clip(Corners.Medium).clickable(role = Role.Button, onClick = actions.onDelete), Alignment.CenterEnd) {
                             Icon(AppIcons.TrashLine, "Delete", tint = Aether.Danger, modifier = Modifier.size(22.dp))
                         }
                     }
@@ -277,16 +290,16 @@ private fun ActionList(video: Video, favorite: Boolean, watched: Boolean, accent
     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Aether.BorderHi)
     ActionRow(AppIcons.PenLine, "Rename", actions.onRename)
     ActionRow(AppIcons.MoveLine, "Move to folder", actions.onMove)
-    ActionRow(AppIcons.SelectLine, "Select", actions.onSelect)
+    if (actions.onSelect != null) ActionRow(AppIcons.SelectLine, "Select", actions.onSelect)
 }
 
 /** A slim outlined button, 32 dp to look at and 48 dp to touch; [on] is null for a plain action, else it is a switch. */
 @Composable
 private fun QuickButton(icon: ImageVector, label: String, on: Boolean?, accent: Color, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
+    val shape = CircleShape
     val tint = if (on == true) accent else Aether.Text
     Box(
-        modifier.heightIn(min = 48.dp)
+        modifier.heightIn(min = TouchSize)
             .then(if (on == null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.toggleable(on, role = Role.Switch) { onClick() }),
         Alignment.Center,
     ) {
@@ -297,7 +310,7 @@ private fun QuickButton(icon: ImageVector, label: String, on: Boolean?, accent: 
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(5.dp))
-            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(label, color = tint, fontSize = AetherText.Caption, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -305,11 +318,11 @@ private fun QuickButton(icon: ImageVector, label: String, on: Boolean?, accent: 
 @Composable
 private fun ActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = TouchSize).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = Aether.Sub, modifier = Modifier.size(21.dp))
         Spacer(Modifier.width(16.dp))
-        Text(label, color = Aether.Text, fontSize = 15.sp)
+        Text(label, color = Aether.Text, fontSize = AetherText.Body)
     }
 }

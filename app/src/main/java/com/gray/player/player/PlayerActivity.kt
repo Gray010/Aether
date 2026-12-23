@@ -1,6 +1,12 @@
 package com.gray.player.player
 
 import android.content.Intent
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import com.gray.player.data.keyOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
@@ -44,18 +50,40 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        load(intent)
+        if (intent.data != null) load(intent) // none when coming back from the playback notification
     }
 
     private fun load(intent: Intent): Boolean {
         val data = intent.data ?: run { finish(); return false }
-        controller.load(data, intent.getStringExtra(EXTRA_TITLE) ?: data.lastPathSegment ?: "Video")
+        lifecycleScope.launch {
+            // The address alone is often just a number: ask the other app what the file is called.
+            val (name, key) = withContext(Dispatchers.IO) { titleOf(intent, data) to keyOf(this@PlayerActivity, data) }
+            controller.load(data, name, key = key)
+        }
         return true
+    }
+
+    /** With a file ending, which Auto goes by when it can't look inside the file. */
+    private fun titleOf(intent: Intent, data: Uri): String {
+        val name = intent.getStringExtra(EXTRA_TITLE) ?: displayName(this, data) ?: "Video"
+        if ('.' in name) return name
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(intent.type ?: contentResolver.getType(data))
+        return if (ext == null) name else "$name.$ext"
+    }
+
+    override fun onPause() {
+        super.onPause()
+        controller.onPause(isFinishing)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        controller.onResume()
     }
 
     override fun onStop() {
         super.onStop()
-        controller.pause()
+        controller.onStop()
     }
 
     override fun onDestroy() {

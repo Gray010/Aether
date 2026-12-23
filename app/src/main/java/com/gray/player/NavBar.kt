@@ -1,40 +1,31 @@
 package com.gray.player
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings as SettingsIcon
 import androidx.compose.material3.HorizontalDivider
@@ -42,17 +33,31 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gray.player.browse.AppIcons
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal enum class Tab(val label: String) { HOME("Home"), FILES("Files"), PLAYER("Player"), SETTINGS("Settings") }
 
@@ -75,6 +80,29 @@ internal fun AetherNavBar(
     position: () -> Float = { swipeTabs.indexOf(selected).coerceAtLeast(0).toFloat() },
 ) {
     if (Settings.navStyle.value == "Split") SplitBar(selected, onSelect, windowInsets, position) else FullBar(selected, onSelect, windowInsets)
+}
+
+/** The tabs down the left side, for windows that are wide and often low. */
+@Composable
+internal fun AetherNavRail(selected: Tab, onSelect: (Tab) -> Unit) {
+    Column(
+        Modifier.background(Aether.Oled).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+            .fillMaxHeight().width(80.dp).verticalScroll(rememberScrollState()).selectableGroup(),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Tab.entries.forEach { t ->
+            val on = selected == t
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).selectable(on, role = Role.Tab) { onSelect(t) },
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.size(56.dp, 32.dp).clip(CircleShape).background(if (on) Aether.Indigo.copy(alpha = 0.17f) else Color.Transparent), Alignment.Center) {
+                    Icon(t.lineIcon, null, tint = if (on) Aether.Indigo else Aether.Sub, modifier = Modifier.size(iconSize(22)))
+                }
+                Text(t.label, color = if (on) Aether.Text else Aether.Sub, fontSize = AetherText.Caption, maxLines = 1)
+            }
+        }
+    }
 }
 
 private val Tab.lineIcon get() = when (this) {
@@ -123,7 +151,7 @@ private fun SplitBar(selected: Tab, onSelect: (Tab) -> Unit, windowInsets: Windo
                     ) {
                         Icon(t.lineIcon, null, tint = if (on) Aether.Indigo else Aether.Sub, modifier = Modifier.size(iconSize(20)))
                         Text(
-                            t.label, color = Aether.Indigo, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                            t.label, color = Aether.Indigo, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
                             modifier = Modifier.clearAndSetSemantics {}.layout { measurable, c ->
                                 val p = measurable.measure(Constraints(maxHeight = c.maxHeight))
                                 val gap = 7.dp.roundToPx()
@@ -164,7 +192,7 @@ private fun FullBar(selected: Tab, onSelect: (Tab) -> Unit, windowInsets: Window
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Column(
-                        Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 32.dp).clip(RoundedCornerShape(16.dp))
+                        Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 32.dp).clip(CircleShape)
                             .background(if (style != "Bar" && on) Aether.Pill else Color.Transparent),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -182,7 +210,7 @@ private fun FullBar(selected: Tab, onSelect: (Tab) -> Unit, windowInsets: Window
                         )
                     }
                     if (style != "Icons only") Text(
-                        t.label, color = if (on) Aether.Text else Aether.Sub, fontSize = 12.sp, maxLines = 1,
+                        t.label, color = if (on) Aether.Text else Aether.Sub, fontSize = AetherText.Caption, maxLines = 1,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }

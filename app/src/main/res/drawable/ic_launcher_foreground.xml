@@ -1,8 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
+<!-- The hexagon ring, inside the middle 66 dp that every launcher shape leaves visible. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF09090B" android:pathData="M54,6a48,48 0,1 1,0 96a48,48 0,1 1,0 -96z" />
     <path android:fillType="evenOdd"
         android:fillColor="#FF818CF8"
         android:pathData="M54,26L78.25,40V68L54,82L29.75,68V40Z M54,35.2L37.75,44.6V63.4L54,72.8L70.25,63.4V44.6Z" />

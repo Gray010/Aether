@@ -3,17 +3,19 @@ name: Build APK
 on:
   push:
     branches: [main, "claude/**"]
+  delete:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event_name }}-${{ github.event.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name != 'delete'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -24,25 +26,77 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Test and build APK
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
-      - name: Name the APK
-        run: cp app/build/outputs/apk/release/app-release.apk "aether-${GITHUB_RUN_NUMBER}.apk"
+      # The plain name is the one for phones; the app's own update check looks for these names.
+      - name: Name the APKs
+        run: |
+          cd app/build/outputs/apk/release
+          cp app-arm64-v8a-release.apk "$GITHUB_WORKSPACE/aether-${GITHUB_RUN_NUMBER}.apk"
+          for abi in armeabi-v7a x86_64; do cp "app-$abi-release.apk" "$GITHUB_WORKSPACE/aether-${GITHUB_RUN_NUMBER}-$abi.apk"; done
       - uses: actions/upload-artifact@v4
         with:
           name: aether-${{ github.run_number }}
           path: aether-*.apk
-      # main makes the real, versioned release. Branches only replace the "preview" pre-release, so they never
-      # take the place of the released app.
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
+
+  # Starts the real APK on an emulator, plays a video, and measures how long a cold start takes.
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: aether-${{ github.run_number }}
+      - name: Install FFmpeg, let the emulator use the processor directly
         run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: tools/device-check.sh aether-${{ github.run_number }}-x86_64.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-check-${{ github.run_number }}
+          path: device-check
+
+  # main makes the real, versioned release. Each branch has its own "preview-…" pre-release, so branches never
+  # take the place of the released app or of each other.
+  publish:
+    needs: [build, device]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: aether-${{ github.run_number }}
+      - run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then
-            gh release create "v2.0.${GITHUB_RUN_NUMBER}" aether-*.apk --latest --target "$GITHUB_SHA" \
-              --title "Aether 2.0.${GITHUB_RUN_NUMBER}" \
-              --notes "Install the APK on your phone; it updates the previous version in place."
+            gh release create "v2.2.${GITHUB_RUN_NUMBER}" aether-*.apk --latest --target "$GITHUB_SHA" \
+              --title "Aether 2.2.${GITHUB_RUN_NUMBER}" \
+              --notes "Install aether-${GITHUB_RUN_NUMBER}.apk on your phone; it updates the previous version in place. armeabi-v7a is for old 32-bit phones, x86_64 for emulators and Chromebooks."
           else
-            gh release delete preview --yes --cleanup-tag || true
-            gh release create preview aether-*.apk --prerelease --target "$GITHUB_SHA" \
+            tag="preview-${GITHUB_REF_NAME//\//-}"
+            gh release delete "$tag" --yes --cleanup-tag || true
+            gh release create "$tag" aether-*.apk --prerelease --target "$GITHUB_SHA" \
               --title "Preview build #${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})" \
               --notes "Unreleased build of ${GITHUB_SHA::7}, for testing."
           fi
+
+  # A deleted branch takes its preview along.
+  clean:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'claude/')
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.ref }}
+        run: gh release delete "preview-${BRANCH//\//-}" --yes --cleanup-tag || true

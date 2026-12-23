@@ -1,23 +1,34 @@
 package com.gray.player.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.gray.player.Aether
+import com.gray.player.AetherText
+import com.gray.player.Corners
 import com.gray.player.Look
 import com.gray.player.Looks
 import com.gray.player.Settings
 import com.gray.player.browse.AppIcons
 import com.gray.player.data.Layout
 import com.gray.player.data.SortBy
+import com.gray.player.data.canScanHidden
+import com.gray.player.player.CueText
 import com.gray.player.player.Decoder
 import com.gray.player.player.EngineKind
 import com.gray.player.player.PlayerLook
+import com.gray.player.player.SubtitleStyle
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** One setting row. [words] (subtitle, option labels) are what search finds besides the titles; [fine] rows are folded away. */
@@ -27,6 +38,8 @@ internal class Knob(
     val words: String,
     val fine: Boolean,
     val keys: List<String>,
+    /** The values its setting can take, for rows that offer a choice. */
+    val values: List<String>,
     val content: @Composable () -> Unit,
 )
 
@@ -44,15 +57,15 @@ internal class Rows {
         folded = false
     }
 
-    fun custom(title: String, words: String = "", keys: List<String> = emptyList(), content: @Composable () -> Unit) {
-        list += Knob(title, section, words, folded, keys, content)
+    fun custom(title: String, words: String = "", keys: List<String> = emptyList(), values: List<String> = emptyList(), content: @Composable () -> Unit) {
+        list += Knob(title, section, words, folded, keys, values, content)
     }
 
     fun toggle(title: String, subtitle: String?, setting: Settings.Setting<Boolean>, preview: Preview? = null) =
         custom(title, subtitle.orEmpty(), listOf(setting.key)) { Toggle(title, subtitle, setting, preview) }
 
     fun choice(title: String, subtitle: String?, options: List<Pair<String, String>>, setting: Settings.Setting<String>, preview: Preview? = null) =
-        custom(title, words(subtitle, options), listOf(setting.key)) { Choice(title, subtitle, options, setting, preview) }
+        custom(title, words(subtitle, options), listOf(setting.key), options.map { it.first }) { Choice(title, subtitle, options, setting, preview) }
 
     fun int(title: String, setting: Settings.Setting<Int>, range: IntRange, preview: Preview? = null, step: Int = 1, label: (Int) -> String) =
         custom(title, keys = listOf(setting.key)) { IntSlider(title, setting, range, step, preview, label) }
@@ -84,6 +97,10 @@ internal class Actions(
     val onLook: (Look) -> Unit = {},
     val onForget: () -> Unit = {},
     val onRebuild: () -> Unit = {},
+    val onGuide: () -> Unit = {},
+    val version: String = "",
+    val subtitleKey: @Composable () -> Unit = {},
+    val about: Rows.() -> Unit = {},
 )
 
 internal class Page(
@@ -111,6 +128,10 @@ private val resumeModes = listOf("Ask" to "Ask", "Resume" to "Resume", "Start" t
 private val playStyles = listOf("Pill" to "Coloured pill", "Disc" to "Coloured disc", "White" to "White disc", "Outline" to "Outlined", "Bare" to "Bare icon", "Match" to "Like the others")
 private val sorts = listOf(SortBy.DATE to "Recent", SortBy.NAME to "Name", SortBy.SIZE to "Size", SortBy.LENGTH to "Length")
 
+/** The codes OpenSubtitles goes by. shortcut: the common ones; a longer list needs a search field. */
+private val subtitleLanguages = listOf("en", "hi", "es", "fr", "de", "it", "pt-br", "ru", "ar", "tr", "ko", "ja", "zh-cn", "ta", "te", "ml", "bn", "mr")
+    .map { it to Locale.forLanguageTag(it).getDisplayName(Locale.ENGLISH) }
+
 private fun shownLayout(layout: Layout) = when (layout) {
     Layout.GRID -> Settings.galleryStyle.value
     Layout.LIST -> "List"
@@ -132,7 +153,8 @@ internal fun pages(actions: Actions): List<Page> = listOf(
     Page("gestures", "Gestures & subtitles", AppIcons.Touch, null, {
         val gestures = with(Settings) { listOf(gestureBrightness, gestureVolume, gestureSeek, gestureDoubleTap, gesturePinch, gestureHold) }
         "${gestures.count { it.value }} of ${gestures.size} gestures on · subtitles ${if (Settings.subtitlesOn.value) "on" else "off"}"
-    }) { gestureRows() },
+    }) { gestureRows(actions) },
+    Page("about", "About & backup", AppIcons.InfoLine, null, { "Aether ${actions.version} · updates, backup, licences" }, actions.about),
 )
 
 private fun Rows.lookRows(actions: Actions) {
@@ -143,7 +165,7 @@ private fun Rows.lookRows(actions: Actions) {
             LookPicker(active, actions.onLook)
             if (active == "Custom") Text(
                 "Custom: your own mix. Pick a look to start over.",
-                color = Aether.Dim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                color = Aether.Dim, fontSize = AetherText.Caption, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
     }
@@ -273,7 +295,7 @@ private fun Rows.filesRows(actions: Actions) {
 
     section("Library")
     toggle("Show folders I hid", null, Settings.showHidden)
-    custom("Include hidden and .nomedia folders", "Needs All files access; scans the phone's storage", listOf(Settings.scanHidden.key)) { HiddenScanToggle() }
+    if (canScanHidden()) custom("Include hidden and .nomedia folders", "Needs All files access; scans the phone's storage", listOf(Settings.scanHidden.key)) { HiddenScanToggle() }
     toggle("Play preview automatically", "In the long-press sheet, muted", Settings.previewAutoplay)
     action("Rebuild thumbnails", "Clears Aether's thumbnail cache", actions.onRebuild)
 }
@@ -336,6 +358,7 @@ private fun Rows.playbackRows(actions: Actions) {
     float("Hide controls after", Settings.controlsHideSeconds, 1.5f..10f, 0.5f) { "${fmt(it)} s" }
     toggle("Rotate to fit the video", null, Settings.autoRotate)
     toggle("Mute in the Player tab", "Full screen always starts with sound", Settings.mutePlayerTab)
+    toggle("Play in the background", "The sound goes on when you leave Aether or turn the screen off, with controls on the lock screen", Settings.backgroundPlay)
     fine {
         toggle("Switch engine when a file fails", "Moves to mpv at the same spot", Settings.switchOnError)
         toggle("Switch when playback stutters", "Steps to a lighter decoder if frames keep dropping", Settings.switchOnStutter)
@@ -351,7 +374,7 @@ private fun Rows.playbackRows(actions: Actions) {
     action("Forget what Auto learned", "Engine picks per file and type, and failed decoders", actions.onForget)
 }
 
-private fun Rows.gestureRows() {
+private fun Rows.gestureRows(actions: Actions) {
     section("Gestures")
     toggle("Brightness (swipe left side)", null, Settings.gestureBrightness)
     toggle("Volume (swipe right side)", null, Settings.gestureVolume)
@@ -360,8 +383,21 @@ private fun Rows.gestureRows() {
     toggle("Pinch to zoom", null, Settings.gesturePinch)
     toggle("Hold for faster speed", null, Settings.gestureHold)
     int("Fast swipe seeks", Settings.swipeSeekSeconds, 30..600, step = 30) { "$it s" }
+    action("Show the gesture guide again", "The next time a video opens in full screen", actions.onGuide)
 
     section("Subtitles")
     toggle("Show subtitles automatically", "In your phone's language, or untagged ones", Settings.subtitlesOn)
     float("Subtitle size", Settings.subtitleScale, 0.6f..2f, 0.1f, label = ::pct)
+    choice("Font", "Styled (ASS) subtitles keep their own", SubtitleStyle.fonts.keys.map { it to it }, Settings.subtitleFont)
+    choice("Colour", null, SubtitleStyle.colors.keys.map { it to it }, Settings.subtitleColor)
+    int("Height above the bottom", Settings.subtitlePosition, 0..40, step = 2) { "$it%" }
+    custom("Sample") {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(Corners.Medium).background(Color(0xFF2B3446)).height(120.dp)) {
+            CueText("This is how subtitles look", 120.dp)
+        }
+    }
+
+    section("Online subtitles")
+    choice("Language to look for", null, subtitleLanguages, Settings.subtitleLanguage)
+    custom("OpenSubtitles key", "Needed to find subtitles online", content = actions.subtitleKey)
 }

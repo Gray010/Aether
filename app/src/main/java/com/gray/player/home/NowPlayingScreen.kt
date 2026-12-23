@@ -3,71 +3,76 @@ package com.gray.player.home
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
 import com.gray.player.AetherText
-import com.gray.player.browse.VideoTile
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.runtime.mutableIntStateOf
-import com.gray.player.iconSize
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.input.KeyboardType
-import com.gray.player.Settings
-import com.gray.player.player.PlaybackController
-import com.gray.player.player.PlayerScreen
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.Color
+import com.gray.player.Corners
 import com.gray.player.LocalBarSpace
 import com.gray.player.SectionLabel
+import com.gray.player.TouchSize
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.DetailsSheet
+import com.gray.player.browse.EmptyState
+import com.gray.player.browse.LocalVideoMenu
 import com.gray.player.browse.ScreenHeader
 import com.gray.player.browse.Thumbnail
+import com.gray.player.browse.VideoTile
 import com.gray.player.browse.formatDuration
+import com.gray.player.browse.pageMargin
+import com.gray.player.columnsFor
 import com.gray.player.data.Store
 import com.gray.player.data.Video
 import com.gray.player.data.VideoRepository
+import com.gray.player.data.upNext
+import com.gray.player.iconSize
+import com.gray.player.isWide
+import com.gray.player.player.PlaybackController
+import com.gray.player.player.PlayerScreen
 
-private val Inset = 16.dp
-private const val PAGE = 20
-
-/** Player tab: the current video playing inline, with what comes after it in its folder. */
+/** Player tab: the current video playing inline, with what comes after it below, or beside it in a wide window. */
 @Composable
 fun NowPlayingScreen(
     repository: VideoRepository,
@@ -77,16 +82,15 @@ fun NowPlayingScreen(
     onFullscreen: () -> Unit,
     active: Boolean,
     onOpenLink: (String) -> Unit,
+    onBrowse: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val videos by repository.videos.collectAsStateWithLifecycle()
+    val library by repository.library.collectAsStateWithLifecycle()
     val recent by store.recent.collectAsStateWithLifecycle()
     val progress by store.progress.collectAsStateWithLifecycle()
-    val all = videos.orEmpty()
-    val loaded = controller.uri?.toString()
-    val byKey = remember(all) { all.associateBy { it.key } }
-    val current = remember(byKey, recent, loaded) {
-        if (loaded != null) byKey[loaded] else recent.firstNotNullOfOrNull { byKey[it] } ?: all.maxByOrNull { it.dateAdded }
+    val loaded = controller.key
+    val current = remember(library, recent, loaded) {
+        val byKey = library?.byKey.orEmpty()
+        if (loaded != null) byKey[loaded] else recent.firstNotNullOfOrNull { byKey[it] } ?: library?.videos?.maxByOrNull { it.dateAdded }
     }
     // Something is loaded that isn't in the library: a stream or a file shared from another app.
     val external = loaded != null && current == null
@@ -94,9 +98,9 @@ fun NowPlayingScreen(
     if (askLink) {
         OpenLinkDialog(recent.filter { it.startsWith("http") }, onDismiss = { askLink = false }) { askLink = false; onOpenLink(it) }
     }
-    // Nothing loaded yet: queue up the last played video (or the newest) so the tab is never empty.
+    // Nothing loaded yet: get the last played video (or the newest) ready, so the tab is never empty. It waits for a tap to play.
     LaunchedEffect(current, active) {
-        if (active && controller.uri == null && current != null) controller.load(current.uri, current.name)
+        if (active && controller.uri == null && current != null) controller.load(current.uri, current.name, key = current.key, play = false)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -109,98 +113,94 @@ fun NowPlayingScreen(
             }
         }
         if (current == null && !external) {
-            Text("Nothing played yet", color = Aether.Sub, fontSize = AetherText.Body, modifier = Modifier.padding(Inset))
+            if (library != null) EmptyState(AppIcons.PlayLine, "Nothing to play yet", "Videos on this phone show up here by themselves.", "Look in Files", onBrowse)
             return@Column
         }
-        // One scrolling column (not lazy) so the playing surface survives scrolling off screen; up next is capped at 20.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            val ratio = if (current != null && current.width > 0 && current.height > 0) current.width.toFloat() / current.height else 16f / 9f
-            Box(
-                Modifier.align(Alignment.CenterHorizontally).padding(horizontal = Inset).fillMaxWidth().heightIn(max = if (ratio < 1f) 600.dp else 360.dp)
-                    .aspectRatio(ratio.coerceAtLeast(0.5f), matchHeightConstraintsFirst = ratio < 1f)
-                    .clip(RoundedCornerShape(18.dp)).background(Color.Black),
-            ) {
-                val engine = controller.engine
-                if (engine != null) {
-                    PlayerScreen(
-                        controller = controller, engine = engine, onVideoSize = { _, _ -> }, onRotate = {}, onBack = null,
-                        inline = true, onFullscreen = onFullscreen,
-                    )
-                } else if (current != null) {
-                    Thumbnail(current, progress[current.key], Modifier.fillMaxSize(), radius = 18.dp)
-                }
-            }
-            if (current == null) {
-                Text(
-                    controller.title, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Inset, vertical = 16.dp),
-                )
-                if (loaded?.startsWith("http://127.0.0.1") == false) Text(loaded, color = Aether.Dim, fontSize = AetherText.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Inset))
-                return@Column
-            }
-            val folderVideos = remember(all, current) {
-                all.filter { it.folderId == current.folderId }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-                    .let { list -> val i = list.indexOf(current); list.drop(i + 1) + list.take(i) }
-            }
-            var shownCount by remember(current) { mutableIntStateOf(PAGE) }
-            val upNext = folderVideos.take(shownCount)
-            var details by remember { mutableStateOf(false) }
-            if (details) DetailsSheet(current) { details = false }
-            Column(Modifier.padding(horizontal = Inset, vertical = 16.dp)) {
-                Row {
-                    Text(current.name, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    // 48 dp to touch, with the icon itself on the right edge.
-                    Box(Modifier.size(48.dp).clickable(role = Role.Button) { details = true }, Alignment.TopEnd) {
-                        Icon(AppIcons.InfoLine, "Video details", tint = Aether.Sub, modifier = Modifier.size(iconSize(20)))
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    listOfNotNull(
-                        if (current.width > 0) "${current.width} × ${current.height}" else null,
-                        formatDuration(current.durationMs),
-                        Formatter.formatShortFileSize(context, current.size),
-                    ).joinToString(" • "),
-                    color = Aether.Sub, fontSize = AetherText.Body,
-                )
-            }
-            if (upNext.isNotEmpty()) {
-                SectionLabel("Up next · ${upNext.size}/${folderVideos.size}", Modifier.padding(horizontal = Inset, vertical = 8.dp))
-                // Two plain columns (no lazy grid inside a scrolling column), each tile goes to the shorter one.
-                val heights = FloatArray(2)
-                val columns = List(2) { mutableListOf<Video>() }
-                upNext.forEach { v ->
-                    val c = if (heights[0] <= heights[1]) 0 else 1
-                    columns[c] += v
-                    heights[c] += if (v.width > 0 && v.height > 0) v.height.toFloat() / v.width else 9f / 16f
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = Inset), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    columns.forEach { col ->
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            col.forEach { video ->
-                                VideoTile(
-                                    video, progress[video.key], null, onClick = { onOpen(video) }, onLongClick = {}, onMore = {},
-                                    original = true,
-                                )
-                            }
-                        }
-                    }
-                }
-                if (shownCount < folderVideos.size) {
-                    Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            "Load more", color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Aether.Pill)
-                                .clickable { shownCount += PAGE }
-                                .padding(horizontal = 24.dp, vertical = 15.dp),
+        val ratio = if (current != null && current.width > 0 && current.height > 0) current.width.toFloat() / current.height else 16f / 9f
+        val side = pageMargin()
+        // The picture stays in place while the list scrolls, which also keeps its surface alive.
+        val picture = @Composable { modifier: Modifier ->
+            Box(modifier.padding(horizontal = side), Alignment.TopCenter) {
+                Box(
+                    Modifier.aspectRatio(ratio.coerceAtLeast(0.5f), matchHeightConstraintsFirst = ratio < 1f).clip(Corners.Large).background(Color.Black),
+                ) {
+                    val engine = controller.engine
+                    if (engine != null) {
+                        PlayerScreen(
+                            controller = controller, engine = engine, onVideoSize = { _, _ -> }, onRotate = {}, onBack = null,
+                            inline = true, onFullscreen = onFullscreen,
                         )
+                    } else if (current != null) {
+                        Thumbnail(current, progress[current.key], Modifier.fillMaxSize(), radius = 20.dp)
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp + LocalBarSpace.current))
         }
+        val rest = @Composable { modifier: Modifier, columns: Int ->
+            val upNext = remember(library, current) { if (current == null) emptyList() else library?.upNext(current).orEmpty() }
+            val menu = LocalVideoMenu.current
+            LazyVerticalStaggeredGrid(
+                StaggeredGridCells.Fixed(columns), modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(start = side, end = side, bottom = 24.dp + LocalBarSpace.current),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = 10.dp,
+            ) {
+                item(span = StaggeredGridItemSpan.FullLine) { if (current != null) About(current) else AboutLink(controller) }
+                if (upNext.isNotEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
+                    val show = library?.series?.firstOrNull { current in it.videos && it.videos.size > 1 }?.name
+                    SectionLabel(if (show != null) "Up next in $show · ${upNext.size}" else "Up next · ${upNext.size}")
+                }
+                items(upNext, key = { it.id }, contentType = { "video" }) { video ->
+                    VideoTile(
+                        video, progress[video.key], null, onClick = { onOpen(video) }, onLongClick = { menu.open(video) }, onMore = { menu.open(video) },
+                        original = true,
+                    )
+                }
+            }
+        }
+        if (isWide()) Row(Modifier.fillMaxSize()) {
+            picture(Modifier.weight(1.4f).fillMaxHeight().padding(bottom = 12.dp + LocalBarSpace.current))
+            rest(Modifier.weight(1f), columnsFor(1))
+        } else {
+            // Upright videos would leave no room for the rest.
+            val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+            picture(Modifier.fillMaxWidth().heightIn(max = screen * 0.5f))
+            rest(Modifier.weight(1f), 2)
+        }
+    }
+}
+
+/** Name, size and length of the video in the library that is playing. */
+@Composable
+private fun About(video: Video) {
+    val context = LocalContext.current
+    var details by remember { mutableStateOf(false) }
+    if (details) DetailsSheet(video) { details = false }
+    Row(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(video.name, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(
+                    if (video.width > 0) "${video.width} × ${video.height}" else null,
+                    formatDuration(video.durationMs).takeIf { video.durationMs > 0 },
+                    Formatter.formatShortFileSize(context, video.size),
+                ).joinToString(" • "),
+                color = Aether.Sub, fontSize = AetherText.Body,
+            )
+        }
+        // Easy to touch, with the icon itself on the right edge.
+        Box(Modifier.size(TouchSize).clickable(role = Role.Button) { details = true }, Alignment.TopEnd) {
+            Icon(AppIcons.InfoLine, "Video details", tint = Aether.Sub, modifier = Modifier.size(iconSize(20)))
+        }
+    }
+}
+
+/** A stream or a file from elsewhere: all there is to say is its name and address. */
+@Composable
+private fun AboutLink(controller: PlaybackController) {
+    Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(controller.title, color = Aether.Text, fontSize = AetherText.Title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val address = controller.key
+        if (address?.startsWith("http") == true) Text(address, color = Aether.Dim, fontSize = AetherText.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -219,6 +219,10 @@ private fun OpenLinkDialog(recentLinks: List<String>, onDismiss: () -> Unit, onO
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (url.trim().startsWith("http://") && !isHomeAddress(url)) Text(
+                    "This link is not encrypted: others on the network can see what you watch. Try https:// if the site has it.",
+                    color = Aether.Danger, fontSize = AetherText.Caption, modifier = Modifier.padding(top = 8.dp),
+                )
                 recentLinks.take(5).forEach { link ->
                     Text(
                         link, color = Aether.Sub, fontSize = AetherText.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -230,4 +234,11 @@ private fun OpenLinkDialog(recentLinks: List<String>, onDismiss: () -> Unit, onO
         confirmButton = { TextButton(enabled = valid, onClick = { onOpen(url.trim()) }) { Text("Play") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Whether [url] stays in the house (192.168.1.20, nas, nas.local), where plain http is normal. */
+internal fun isHomeAddress(url: String): Boolean {
+    val host = url.trim().substringAfter("://").substringBefore('/').substringAfterLast('@').substringBefore(':').lowercase()
+    return '.' !in host || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home") ||
+        Regex("""10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|127\.\d+\.\d+\.\d+|169\.254\.\d+\.\d+""").matches(host)
 }
