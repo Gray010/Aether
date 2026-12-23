@@ -311,7 +311,7 @@ private fun SeekArea(position: () -> Long, durationMs: Long, onSeek: (Float) -> 
 
 /**
  * Every control of the unlocked player, laid out and styled by the Player look settings.
- * [title] is null in the Player tab, which prints the title under the video.
+ * [title] is null in the Player tab, which prints the title under the video. [broken] leaves only the top row: there is nothing to play.
  */
 @Composable
 internal fun BoxScope.LookControls(
@@ -332,6 +332,7 @@ internal fun BoxScope.LookControls(
     onLock: () -> Unit,
     onMenu: (String) -> Unit,
     onBottomHeight: (Int) -> Unit,
+    broken: Boolean = false,
 ) {
     val edge = Settings.playerEdge.value.dp
     val gap = Settings.playerGap.value.dp
@@ -376,6 +377,7 @@ internal fun BoxScope.LookControls(
         LookButton(AppIcons.MoreVert, "More") { onMenu("more") }
     }
 
+    if (broken) return
     if (playPos == "Middle") Box(Modifier.align(Alignment.Center)) { transport() }
 
     Column(

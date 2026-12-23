@@ -352,7 +352,7 @@ class MpvEngine(
     }
 
     override fun eventEndFile(reason: Int, error: Int) {
-        if (reason == END_FILE_REASON_ERROR) _state.update { it.copy(error = "mpv could not open the file ($error)") }
+        if (reason == END_FILE_REASON_ERROR) _state.update { it.copy(error = "mpv can't open this file ($error).") }
     }
 
     private companion object {

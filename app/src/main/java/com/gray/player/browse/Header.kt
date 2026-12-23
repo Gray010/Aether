@@ -89,7 +89,8 @@ fun ScreenHeader(
 ) {
     val compact = Settings.homeHeader.value == "Compact"
     Row(
-        modifier.fillMaxWidth().padding(start = pageMargin(), end = 8.dp, top = Settings.headerTop.value.dp, bottom = Settings.headerBottom.value.dp),
+        // As tall with buttons as without, so the title stays put from tab to tab.
+        modifier.fillMaxWidth().padding(start = pageMargin(), end = 8.dp, top = Settings.headerTop.value.dp, bottom = Settings.headerBottom.value.dp).heightIn(min = TouchSize),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -134,7 +135,16 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifi
 @Composable
 internal fun ChipRow(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     if (labels.size > 4 && windowWidth() < 480.dp) {
-        Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Scrolls out to the edges of the screen, not just to the margin.
+        val out = pageMargin()
+        Row(
+            modifier.layout { row, room ->
+                val width = room.maxWidth + out.roundToPx() * 2
+                val placed = row.measure(room.copy(minWidth = width, maxWidth = width))
+                layout(room.maxWidth, placed.height) { placed.place(-out.roundToPx(), 0) }
+            }.horizontalScroll(rememberScrollState()).padding(horizontal = out).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             labels.forEachIndexed { i, label -> Chip(label, i == selected, onClick = { onSelect(i) }) }
         }
         return

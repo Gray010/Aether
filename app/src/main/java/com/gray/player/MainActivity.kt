@@ -15,6 +15,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,6 +81,7 @@ import com.gray.player.player.SubtitleFiles
 import com.gray.player.player.flipped
 import com.gray.player.player.orientationFor
 import com.gray.player.settings.SettingsScreen
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 private val videoPermissions =
@@ -91,7 +96,7 @@ internal val LocalAllFiles = compositionLocalOf { false }
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as App
-    private val controller by lazy { PlaybackController(this, app.store, lifecycleScope) }
+    internal val controller by lazy { PlaybackController(this, app.store, lifecycleScope) }
     private var granted by mutableStateOf(false)
     /** Android 14: only the videos picked in the system's dialog. */
     private var partial by mutableStateOf(false)
@@ -261,7 +266,7 @@ private fun AetherApp(app: App, controller: PlaybackController, onAddMore: (() -
             ) {
                 CompositionLocalProvider(LocalBarSpace provides if (floating) bar else 0.dp, LocalVideoMenu provides menu) {
                     if (inSettings) SettingsScreen(app, library?.videos.orEmpty())
-                    else HorizontalPager(pager, Modifier.fillMaxSize(), key = { swipeTabs[it] }) { page ->
+                    else HorizontalPager(pager, Modifier.fillMaxSize(), flingBehavior = stickyPages(pager), key = { swipeTabs[it] }) { page ->
                         val active = pager.settledPage == page
                         when (swipeTabs[page]) {
                             Tab.HOME -> HomeScreen(
@@ -285,6 +290,20 @@ private fun AetherApp(app: App, controller: PlaybackController, onAddMore: (() -
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Compose switches pages on any flick; here one that covered less than a quarter of the page falls back, and a slow drag needs half. */
+@Composable
+private fun stickyPages(pager: PagerState): TargetedFlingBehavior {
+    val snap = PagerDefaults.flingBehavior(pager)
+    return remember(pager, snap) {
+        object : TargetedFlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float, onRemainingDistanceUpdated: (Float) -> Unit): Float {
+                val moved = abs(pager.getOffsetDistanceInPages(pager.settledPage))
+                return with(snap) { performFling(if (moved < 0.25f) 0f else initialVelocity, onRemainingDistanceUpdated) }
             }
         }
     }

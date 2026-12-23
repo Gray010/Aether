@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
@@ -41,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -67,8 +69,10 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -81,7 +85,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.AetherText
+import com.gray.player.Corners
 import com.gray.player.Settings
+import com.gray.player.TouchSize
 import com.gray.player.browse.AppIcons
 import com.gray.player.browse.formatDuration
 import com.gray.player.videoAccent
@@ -369,10 +375,9 @@ private fun PlayerContent(
         val controlsDp = with(LocalDensity.current) { controlsHeight.toDp() }
         state.cue?.let { CueText(it, maxHeight, safeBottom, if (controls && !locked && controlsHeight > 0) controlsDp + 8.dp else 0.dp) }
         val topInset = if (inline) Modifier else Modifier.safeDrawingPadding()
-        Readout({ overlay }, { overlayAt }, topInset.padding(horizontal = 12.dp).padding(top = if (controls) 64.dp else 12.dp))
-        notice?.let { Pill(it, Modifier.align(Alignment.TopCenter).then(topInset).padding(top = 112.dp)) }
+        val problem = controller.problem
 
-        AnimatedVisibility(controls && !guide, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility((controls || problem != null) && !guide, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 if (!locked) LookScrim()
                 Box(Modifier.fillMaxSize().then(if (inline) Modifier else Modifier.safeDrawingPadding())) {
@@ -414,13 +419,31 @@ private fun PlayerContent(
                             onLock = { locked = true; controls = true },
                             onMenu = { menu = it },
                             onBottomHeight = { controlsHeight = it },
+                            broken = problem != null,
                         )
                     }
                 }
             }
         }
+        // Notices share the readouts' place, clear of the controls. The Player tab's small picture has no room for them, so that tab shows them itself.
+        Readout(
+            { overlay ?: notice.takeUnless { inline } }, { if (overlay != null) overlayAt else Alignment.TopCenter },
+            topInset.padding(horizontal = 12.dp).padding(top = if (controls) 64.dp else 12.dp),
+        )
         // The one thing allowed in the centre: a small spinner while buffering, also with controls showing.
-        if (spinner) {
+        if (problem != null) {
+            // Clear of the buttons at the top.
+            Column(
+                Modifier.align(Alignment.Center).then(topInset).padding(top = 56.dp, start = 16.dp, end = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    problem, color = Color.White, fontSize = AetherText.Body, textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                TextButton(onClick = controller::retry, modifier = Modifier.heightIn(min = TouchSize)) { Text("Try again", color = lookAccent) }
+            }
+        } else if (spinner) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White, strokeWidth = 3.dp)
         }
         if (guide) GestureGuide { Settings.gesturesSeen.value = true; engine.play() }
@@ -538,15 +561,16 @@ private fun BoxScope.Readout(text: () -> String?, at: () -> Alignment, modifier:
 
 /** Passive, display-only pill (notices, gesture readouts): one quiet dark style. */
 @Composable
-private fun Pill(text: String, modifier: Modifier = Modifier) {
+internal fun Pill(text: String, modifier: Modifier = Modifier, back: Color = Color.Black.copy(alpha = 0.6f)) {
     Text(
         text,
         color = Color.White,
         fontSize = AetherText.Body,
         fontWeight = FontWeight.Medium,
+        textAlign = TextAlign.Center,
         modifier = modifier
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.6f))
+            .clip(Corners.Large)
+            .background(back)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }

@@ -24,6 +24,10 @@ data class EngineState(
     val videoHeight: Int = 0,
     /** Set when this engine cannot play the file; Auto then hands over to the other engine. */
     val error: String? = null,
+    /** The file itself is out of reach, so another engine won't do better. */
+    val unreachable: Boolean = false,
+    /** Only the sound or only the picture is missing; the rest plays on. */
+    val partial: Boolean = false,
     /** Name of the decoder that failed, so it can be skipped next time. */
     val failedDecoder: String? = null,
     /** Set when frames keep dropping; Auto then moves to a lighter path. */

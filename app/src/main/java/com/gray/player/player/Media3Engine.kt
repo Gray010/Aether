@@ -120,7 +120,7 @@ class Media3Engine(
             override fun onPlayerError(error: PlaybackException) {
                 val codec = (error.cause as? MediaCodecDecoderException)?.codecInfo?.name
                     ?: (error.cause as? MediaCodecRenderer.DecoderInitializationException)?.codecInfo?.name
-                _state.update { it.copy(error = error.errorCodeName, failedDecoder = codec) }
+                _state.update { it.copy(partial = false, error = playError(error.errorCode), unreachable = error.errorCode in unreachable, failedDecoder = codec) }
             }
 
             // Media3 plays a file even when it has no decoder for one of its tracks (picture or sound
@@ -140,11 +140,11 @@ class Media3Engine(
                 val (subs, sub) = list(C.TRACK_TYPE_TEXT)
                 val (audios, audio) = list(C.TRACK_TYPE_AUDIO)
                 _state.update { it.copy(subtitles = subs, subtitle = sub, audios = audios, audio = audio) }
-                val missing = listOf(C.TRACK_TYPE_VIDEO to "video", C.TRACK_TYPE_AUDIO to "audio")
+                val missing = listOf(C.TRACK_TYPE_VIDEO to "picture", C.TRACK_TYPE_AUDIO to "sound")
                     .firstOrNull { (type, _) ->
                         tracks.containsType(type) && !tracks.isTypeSupported(type, false)
                     }
-                if (missing != null) _state.update { it.copy(error = "Unsupported ${missing.second} codec") }
+                if (missing != null) _state.update { it.copy(error = "Media3 can't decode this video's ${missing.second}.", partial = true) }
             }
         })
         player.addAnalyticsListener(object : AnalyticsListener {
@@ -277,4 +277,17 @@ class Media3Engine(
                 }
             }
     }
+}
+
+private val unreachable = setOf(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, PlaybackException.ERROR_CODE_IO_NO_PERMISSION)
+
+/** What went wrong, in words that help; the bare code only when there is nothing better to say. */
+internal fun playError(code: Int): String = when (code) {
+    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "The file is gone. It may have been moved or deleted."
+    PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> "Aether isn't allowed to open this file."
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Couldn't reach the server. Check the connection."
+    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The server refused this video."
+    in 3000..3999 -> "The file is damaged or of an unknown type."
+    in 4000..4999 -> "The phone can't decode this video."
+    else -> "Playing stopped (${PlaybackException.getErrorCodeName(code)})."
 }

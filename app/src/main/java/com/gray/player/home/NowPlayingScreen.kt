@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -29,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,10 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +75,7 @@ import com.gray.player.data.VideoRepository
 import com.gray.player.data.upNext
 import com.gray.player.iconSize
 import com.gray.player.isWide
+import com.gray.player.player.Pill
 import com.gray.player.player.PlaybackController
 import com.gray.player.player.PlayerScreen
 
@@ -103,68 +110,87 @@ fun NowPlayingScreen(
         if (active && controller.uri == null && current != null) controller.load(current.uri, current.name, key = current.key, play = false)
     }
 
-    Column(Modifier.fillMaxSize()) {
-        // Always say where the video comes from.
-        ScreenHeader(current?.folderName ?: if (external) "Stream" else "Player", AppIcons.Play) {
-            TextButton(onClick = { askLink = true }) {
-                Icon(AppIcons.Link, null, tint = Aether.Sub, modifier = Modifier.size(iconSize(20)))
-                Spacer(Modifier.width(6.dp))
-                Text("Open link", color = Aether.Sub)
+    val side = pageMargin()
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            // Always say where the video comes from.
+            ScreenHeader(current?.folderName ?: if (external) "Stream" else "Player", AppIcons.Play) {
+                TextButton(onClick = { askLink = true }) {
+                    Icon(AppIcons.Link, null, tint = Aether.Sub, modifier = Modifier.size(iconSize(20)))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open link", color = Aether.Sub)
+                }
             }
-        }
-        if (current == null && !external) {
-            if (library != null) EmptyState(AppIcons.PlayLine, "Nothing to play yet", "Videos on this phone show up here by themselves.", "Look in Files", onBrowse)
-            return@Column
-        }
-        val ratio = if (current != null && current.width > 0 && current.height > 0) current.width.toFloat() / current.height else 16f / 9f
-        val side = pageMargin()
-        // The picture stays in place while the list scrolls, which also keeps its surface alive.
-        val picture = @Composable { modifier: Modifier ->
-            Box(modifier.padding(horizontal = side), Alignment.TopCenter) {
-                Box(
-                    Modifier.aspectRatio(ratio.coerceAtLeast(0.5f), matchHeightConstraintsFirst = ratio < 1f).clip(Corners.Large).background(Color.Black),
-                ) {
-                    val engine = controller.engine
-                    if (engine != null) {
-                        PlayerScreen(
-                            controller = controller, engine = engine, onVideoSize = { _, _ -> }, onRotate = {}, onBack = null,
-                            inline = true, onFullscreen = onFullscreen,
-                        )
-                    } else if (current != null) {
-                        Thumbnail(current, progress[current.key], Modifier.fillMaxSize(), radius = 20.dp)
+            if (current == null && !external) {
+                if (library != null) EmptyState(AppIcons.PlayLine, "Nothing to play yet", "Videos on this phone show up here by themselves.", "Look in Files", onBrowse)
+                return@Column
+            }
+            val ratio = if (current != null && current.width > 0 && current.height > 0) current.width.toFloat() / current.height else 16f / 9f
+            val picture = @Composable { modifier: Modifier ->
+                Box(modifier, Alignment.TopCenter) {
+                    Box(
+                        Modifier.aspectRatio(ratio.coerceAtLeast(0.5f), matchHeightConstraintsFirst = ratio < 1f).clip(Corners.Large).background(Color.Black),
+                    ) {
+                        val engine = controller.engine
+                        if (engine != null) {
+                            PlayerScreen(
+                                controller = controller, engine = engine, onVideoSize = { _, _ -> }, onRotate = {}, onBack = null,
+                                inline = true, onFullscreen = onFullscreen,
+                            )
+                        } else if (current != null) {
+                            Thumbnail(current, progress[current.key], Modifier.fillMaxSize(), radius = 20.dp)
+                        }
                     }
                 }
             }
-        }
-        val rest = @Composable { modifier: Modifier, columns: Int ->
-            val upNext = remember(library, current) { if (current == null) emptyList() else library?.upNext(current).orEmpty() }
-            val menu = LocalVideoMenu.current
-            LazyVerticalStaggeredGrid(
-                StaggeredGridCells.Fixed(columns), modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(start = side, end = side, bottom = 24.dp + LocalBarSpace.current),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = 10.dp,
-            ) {
-                item(span = StaggeredGridItemSpan.FullLine) { if (current != null) About(current) else AboutLink(controller) }
-                if (upNext.isNotEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
-                    val show = library?.series?.firstOrNull { current in it.videos && it.videos.size > 1 }?.name
-                    SectionLabel(if (show != null) "Up next in $show · ${upNext.size}" else "Up next · ${upNext.size}")
-                }
-                items(upNext, key = { it.id }, contentType = { "video" }) { video ->
-                    VideoTile(
-                        video, progress[video.key], null, onClick = { onOpen(video) }, onLongClick = { menu.open(video) }, onMore = { menu.open(video) },
-                        original = true,
-                    )
+            val grid = rememberLazyStaggeredGridState()
+            // The video just picked from the list would otherwise start out of sight.
+            LaunchedEffect(loaded) { grid.animateScrollToItem(0) }
+            val rest = @Composable { modifier: Modifier, columns: Int, top: (@Composable () -> Unit)? ->
+                val upNext = remember(library, current) { if (current == null) emptyList() else library?.upNext(current).orEmpty() }
+                val menu = LocalVideoMenu.current
+                LazyVerticalStaggeredGrid(
+                    StaggeredGridCells.Fixed(columns), modifier.fillMaxWidth(), grid,
+                    contentPadding = PaddingValues(start = side, end = side, bottom = 24.dp + LocalBarSpace.current),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = 10.dp,
+                ) {
+                    if (top != null) item(span = StaggeredGridItemSpan.FullLine) {
+                        // Kept when it scrolls out of sight, or the video would lose its surface.
+                        val container = LocalPinnableContainer.current
+                        DisposableEffect(container) {
+                            val pin = container?.pin()
+                            onDispose { pin?.release() }
+                        }
+                        top()
+                    }
+                    item(span = StaggeredGridItemSpan.FullLine) { if (current != null) About(current) else AboutLink(controller) }
+                    if (upNext.isNotEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
+                        val show = library?.series?.firstOrNull { current in it.videos && it.videos.size > 1 }?.name
+                        SectionLabel(if (show != null) "Up next in $show · ${upNext.size}" else "Up next · ${upNext.size}")
+                    }
+                    items(upNext, key = { it.id }, contentType = { "video" }) { video ->
+                        VideoTile(
+                            video, progress[video.key], null, onClick = { onOpen(video) }, onLongClick = { menu.open(video) }, onMore = { menu.open(video) },
+                            original = true,
+                        )
+                    }
                 }
             }
+            if (isWide()) Row(Modifier.fillMaxSize()) {
+                picture(Modifier.weight(1.4f).fillMaxHeight().padding(start = side, end = side, bottom = 12.dp + LocalBarSpace.current))
+                rest(Modifier.weight(1f), columnsFor(1), null)
+            } else {
+                // Upright videos would leave no room for the rest.
+                val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+                rest(Modifier.weight(1f), 2) { picture(Modifier.fillMaxWidth().heightIn(max = screen * 0.5f)) }
+            }
         }
-        if (isWide()) Row(Modifier.fillMaxSize()) {
-            picture(Modifier.weight(1.4f).fillMaxHeight().padding(bottom = 12.dp + LocalBarSpace.current))
-            rest(Modifier.weight(1f), columnsFor(1))
-        } else {
-            // Upright videos would leave no room for the rest.
-            val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-            picture(Modifier.fillMaxWidth().heightIn(max = screen * 0.5f))
-            rest(Modifier.weight(1f), 2)
+        // Down here, over the list, it covers none of the controls, however small the picture and wherever they are set to be.
+        controller.notice?.let {
+            Box(
+                Modifier.align(Alignment.BottomEnd).fillMaxWidth(if (isWide()) 0.4f else 1f).padding(start = side, end = side, bottom = 12.dp + LocalBarSpace.current),
+                Alignment.Center,
+            ) { Pill(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Aether.Hover) }
         }
     }
 }

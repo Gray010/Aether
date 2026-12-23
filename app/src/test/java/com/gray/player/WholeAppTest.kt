@@ -7,9 +7,11 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -19,9 +21,14 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import com.gray.player.player.GestureGuide
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -83,6 +90,62 @@ class WholeAppTest {
                 shot("settings-$row")
                 it.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
             }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h700dp-xhdpi") // low enough for the short list to push the video out
+    fun theVideoScrollsAwayAndStaysAlive() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            tab("Player")
+            val video = compose.onNode(hasContentDescription("Video"))
+            compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Video")).fetchSemanticsNodes().isNotEmpty() }
+            video.assertIsDisplayed()
+            shot("player")
+            repeat(2) { compose.onAllNodes(hasScrollToNodeAction()).onLast().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.1f) } }
+            compose.waitForIdle(); shot("player-scrolled")
+            // Still there, so it plays on, but out of sight.
+            video.assertExists().assertIsNotDisplayed()
+        }
+    }
+
+    /** The made-up files don't exist, so the player must say so, offer a way on, and not a Play button that does nothing. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xhdpi")
+    fun aMissingFileSaysSo() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            tab("Player")
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Try again")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText("The file is gone", substring = true)).assertIsDisplayed()
+            compose.onNode(hasText("Play")).assertDoesNotExist()
+            shot("player-missing")
+            // A notice in this tab stays off the picture and its buttons.
+            it.onActivity { a -> a.controller.notice = "Stutter detected: switched to mpv (Hardware compatible)" }
+            shot("player-notice")
+            val notice = compose.onNode(hasText("Stutter detected", substring = true)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(notice.top >= compose.onNode(hasContentDescription("Video")).fetchSemanticsNode().boundsInRoot.bottom)
+        }
+    }
+
+    /** Slides a finger sideways over [part] of the screen, fast enough to be a flick, and says which tab is open then. */
+    private fun flick(part: Float): String {
+        compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().performTouchInput {
+            swipe(Offset(width * 0.95f, height * 0.6f), Offset(width * (0.95f - part), height * 0.6f), 100)
+        }
+        compose.waitForIdle()
+        return listOf("Home", "Files", "Player").first { compose.onAllNodes(hasContentDescription(it) and isSelected() or (hasText(it) and isSelected())).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xhdpi")
+    fun onlyALongSwipeSwitchesTabs() {
+        Library.empty = true // no rows that scroll sideways themselves
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            assertEquals("Home", flick(0.2f))
+            assertEquals("Files", flick(0.5f))
         }
     }
 

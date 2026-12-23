@@ -44,6 +44,11 @@ class PlaybackController(
     var choice by mutableStateOf(EngineKind.AUTO)
         private set
     var notice by mutableStateOf<String?>(null)
+    /** Why the video can't be played, once nothing is left to try. */
+    var problem by mutableStateOf<String?>(null)
+        private set
+    /** What the first engine said; the ones after it only know that they failed too. */
+    private var firstError: String? = null
     var title by mutableStateOf("")
         private set
     var uri by mutableStateOf<Uri?>(null)
@@ -98,6 +103,8 @@ class PlaybackController(
         engine = null
         tried.clear()
         failed.clear()
+        firstError = null
+        problem = null
         settled = store.enginePick("settled:${pickKey()}") == "1"
         externalSubs.clear()
         externalSubs += SubtitleFiles.saved(context, key)
@@ -150,6 +157,7 @@ class PlaybackController(
         listOf("file:${pickKey()}", "auto:${pickKey()}", "settled:${pickKey()}", "type:${probe?.typeKey}").forEach { store.saveEnginePick(it, "") }
         tried.clear()
         failed.clear()
+        firstError = null
         settled = false
         val pick = probe?.let { AutoPicker.pick(it, store.badDecoders) } ?: Pick(EngineKind.MEDIA3, Decoder.HARDWARE_COMPATIBLE)
         rememberPick(pick.kind to pick.decoder, forType = false)
@@ -160,6 +168,7 @@ class PlaybackController(
     fun onDecoderChosen(kind: EngineKind, decoder: Decoder, positionMs: Long) {
         if (uri == null) return
         choice = kind
+        firstError = null
         store.saveEnginePick("file:${pickKey()}", "${kind.name}:${decoder.name}")
         rememberPick(kind to decoder, forType = uri?.scheme != "http" && uri?.scheme != "https")
         open(kind, decoder, positionMs)
@@ -167,6 +176,7 @@ class PlaybackController(
 
     private fun open(kind: EngineKind, decoder: Decoder, startMs: Long) {
         val target = uri ?: return
+        problem = null
         watchJob?.cancel()
         engine?.release()
         tried += kind to decoder
@@ -213,16 +223,20 @@ class PlaybackController(
         }
     }
 
+    fun retry() { load(uri ?: return, title, key = key ?: return) }
+
     private fun onError(from: Engine, s: EngineState) {
         s.failedDecoder?.let(store::addBadDecoder)
         failed += from.kind to from.decoder
         val fallback = listOf(EngineKind.MPV to Decoder.HARDWARE_COMPATIBLE, EngineKind.MPV to Decoder.SOFTWARE)
             .firstOrNull { it !in failed }
-        if (choice != EngineKind.AUTO || !Settings.switchOnError.value || fallback == null) {
-            notice = "Can't play this file: ${s.error}"
+        val why = firstError ?: s.error.also { firstError = it }
+        if (choice != EngineKind.AUTO || !Settings.switchOnError.value || fallback == null || s.unreachable) {
+            notice = why.takeIf { s.partial }
+            problem = why.takeUnless { s.partial }
             return
         }
-        notice = "Switched to mpv (${fallback.second.label}): ${s.error}"
+        notice = "$why Trying mpv instead."
         rememberPick(fallback, forType = from.kind == EngineKind.MEDIA3)
         open(fallback.first, fallback.second, from.positionMs)
     }
