@@ -38,16 +38,19 @@ internal fun GestureGuide(onDone: () -> Unit) {
     )
     Column(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.82f)).clickable(interactionSource = null, indication = null, onClick = {})
-            .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+            .safeDrawingPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Gestures", color = Color.White, fontSize = AetherText.Headline, fontFamily = titleFont, fontWeight = FontWeight.Bold)
-        gestures.forEach { (what, does) ->
-            Row(Modifier.widthIn(max = 480.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(what, color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text(does, color = Color.White.copy(alpha = 0.8f), fontSize = AetherText.Body, modifier = Modifier.weight(1f))
+        // On a low screen the list scrolls, and the button stays in sight.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
+            gestures.forEach { (what, does) ->
+                Row(Modifier.widthIn(max = 480.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(what, color = Color.White, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(does, color = Color.White.copy(alpha = 0.8f), fontSize = AetherText.Body, modifier = Modifier.weight(1f))
+                }
             }
         }
-        Button(onDone, Modifier.padding(top = 8.dp)) { Text("Got it") }
+        Button(onDone) { Text("Got it") }
     }
 }

@@ -26,8 +26,10 @@ for m in re.finditer(r'<node [^>]*>', open(sys.argv[1], encoding='utf-8', errors
     get = lambda k: html.unescape((re.search(' ' + k + r'="([^"]*)"', m[0]) or [0, ''])[1])
     said = [get('text'), get('content-desc')]
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', get('bounds')))
-    if any(sys.argv[2] in t for t in said) and x2 > x1 and y2 > y1:
-        found.append((sys.argv[2] not in said, len(found), (x1 + x2) // 2, (y1 + y2) // 2))
+    want = sys.argv[2].lower() # some Android versions write buttons in capitals
+    said = [t.lower() for t in said]
+    if any(want in t for t in said) and x2 > x1 and y2 > y1:
+        found.append((want not in said, len(found), (x1 + x2) // 2, (y1 + y2) // 2))
 if found: print(*min(found)[2:])
 P
 }
@@ -70,7 +72,7 @@ start > /dev/null; sleep 2
 for _ in 1 2; do
   sleep 1; dump; p=$(find_ui "t allow"); [ -n "$p" ] && adb shell input tap $p; sleep 2; dump
   [ -n "$(find_ui "Open settings")" ] && break
-  adb shell input tap $(find_ui "Allow"); sleep 1
+  adb shell input tap $(find_ui "Allow"); sleep 2
 done
 shot access
 expect "refused access" "Open settings"

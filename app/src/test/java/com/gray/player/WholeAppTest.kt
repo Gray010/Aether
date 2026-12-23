@@ -8,6 +8,8 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -19,6 +21,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
+import com.gray.player.player.GestureGuide
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -79,6 +83,19 @@ class WholeAppTest {
                 shot("settings-$row")
             }
         }
+    }
+
+    /** A small phone lying down: the button must be in sight, or nobody gets past the guide. */
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land-mdpi")
+    fun gestureGuideCanBeClosed() {
+        var done = false
+        ActivityScenario.launch(MainActivity::class.java).use {
+            it.onActivity { a -> a.setContent { AppTheme { GestureGuide { done = true } } } }
+            shot("guide")
+            compose.onNode(hasText("Got it")).assertIsDisplayed().performClick()
+        }
+        assertTrue(done)
     }
 
     @Test
