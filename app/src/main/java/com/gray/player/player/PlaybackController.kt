@@ -79,7 +79,8 @@ class PlaybackController(
     private val power = context.getSystemService(PowerManager::class.java)
 
     init {
-        power.addThermalStatusListener(context.mainExecutor, thermalListener)
+        // Throws where the system has no heat reports; playing goes on without them.
+        runCatching { power.addThermalStatusListener(context.mainExecutor, thermalListener) }
     }
 
     /** [play] false shows the first frame and waits. */
@@ -368,7 +369,7 @@ class PlaybackController(
         session.release()
         loadJob?.cancel()
         watchJob?.cancel()
-        power.removeThermalStatusListener(thermalListener)
+        runCatching { power.removeThermalStatusListener(thermalListener) }
         engine?.release()
         engine = null
     }

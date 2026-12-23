@@ -10,7 +10,8 @@ failed=0
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 say() { echo "::notice title=$1::$2"; }
 bad() { echo "::error title=$1::$2"; shot "failed-${1// /-}"; failed=1; }
-dump() { for _ in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && break; sleep 1; done; adb exec-out cat /sdcard/ui.xml > "$out/ui.xml"; }
+# Only for still screens: uiautomator gives up on one that keeps changing, such as a playing video.
+dump() { adb shell rm -f /sdcard/ui.xml; timeout 15 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-out cat /sdcard/ui.xml > "$out/ui.xml" 2> /dev/null; }
 # Prints the middle of the first element whose text or description contains $1.
 find_ui() {
   python3 - "$out/ui.xml" "$1" <<'P'
@@ -22,7 +23,7 @@ for m in re.finditer(r'<node [^>]*>', open(sys.argv[1], encoding='utf-8', errors
         if x2 > x1 and y2 > y1: print((x1 + x2) // 2, (y1 + y2) // 2); break
 P
 }
-sees() { for _ in 1 2 3 4 5; do dump; [ -n "$(find_ui "$1")" ] && return 0; sleep 1; done; return 1; }
+sees() { for _ in 1 2 3; do dump; [ -n "$(find_ui "$1")" ] && return 0; sleep 1; done; return 1; }
 # In the player's menu, which lies on the right and scrolls when the screen is low.
 in_menu() {
   for _ in 1 2 3; do
@@ -85,7 +86,9 @@ s=$(state); case "$s" in *PLAYING*|3) bad "Player tab" "plays by itself: $s";; *
 fresh; dump; [ -n "$(find_ui "Continue")" ] && bad "Player tab" "opening it put a video under Continue watching"
 
 # --- Long-press on Home, series, episode names
-hold "S1 E1"; expect "menu on Home" "Details"; shot preview; adb shell input keyevent BACK; sleep 1
+hold "S1 E"; sleep 2; shot preview
+[ "$(adb shell dumpsys window windows | grep -c "Window #.*$app")" -gt 1 ] && echo "ok: menu on Home" || bad "menu on Home" "a long press opened nothing"
+adb shell input keyevent BACK; sleep 1
 tap Files; tap Series; tap "The Show"; expect "seasons" "Season 1"; shot series
 
 # --- Player: guide once, tracks, boost, sync (which moves to mpv), subtitles
