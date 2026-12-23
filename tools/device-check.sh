@@ -34,11 +34,13 @@ if found: print(*min(found)[2:])
 P
 }
 sees() { for _ in 1 2 3; do dump; [ -n "$(find_ui "$1")" ] && return 0; sleep 1; done; return 1; }
+# Width and height as the screen is held now.
+size() { adb shell dumpsys window displays | grep -m1 -o 'cur=[0-9]*x[0-9]*' | tr -c '0-9' ' '; }
 # In the player's menu, which lies on the right and scrolls when the screen is low.
 in_menu() {
   for _ in 1 2 3; do
     dump; [ -n "$(find_ui "$1")" ] && break
-    set -- "$1" $(adb shell dumpsys window displays | grep -m1 -o 'cur=[0-9]*x[0-9]*' | tr -c '0-9' ' ')
+    set -- "$1" $(size)
     adb shell input swipe $(($2 * 80 / 100)) $(($3 * 80 / 100)) $(($2 * 80 / 100)) $(($3 * 35 / 100)) 400; sleep 1
   done
   tap "$1"
@@ -109,7 +111,7 @@ pause_shown() {
   for _ in 1 2 3 4 5; do
     dump
     [ -n "$(find_ui More)" ] && return
-    [ -s "$out/ui.xml" ] && adb shell input tap 400 400
+    [ -s "$out/ui.xml" ] && { set -- $(size); adb shell input tap $(($1 / 2)) $(($2 / 2)); }
     sleep 1
   done
 }
