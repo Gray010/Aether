@@ -485,6 +485,8 @@ private fun PlayerContent(
                             MenuItem(d.label, checked = d == engine.decoder) { close(); controller.onDecoderChosen(engine.kind, d, engine.positionMs) }
                         }
                         MenuHeader("Now: ${if (choice == EngineKind.AUTO) "Auto · " else ""}${engine.kind.label} · ${engine.decoder.label}${if (state.dropped > 0) " · ${state.dropped} frames dropped" else ""}")
+                        val refused = (engine as? MpvEngine)?.refused.orEmpty()
+                        if (refused.isNotEmpty()) MenuHeader("This mpv ignores: ${refused.joinToString()}")
                     }
                 }
             }
