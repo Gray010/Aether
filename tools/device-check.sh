@@ -11,7 +11,7 @@ shot() { adb exec-out screencap -p > "$out/$1.png"; }
 say() { echo "::notice title=$1::$2"; }
 bad() {
   shot "failed-${1// /-}"
-  echo "::error title=$1::$2. On the screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' "$out/ui.xml" 2> /dev/null | cut -d'"' -f2 | head -25 | tr '\n' '|')"
+  echo "::error title=$1::$2. Playback: $(state). On the screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' "$out/ui.xml" 2> /dev/null | cut -d'"' -f2 | head -25 | tr '\n' '|')"
   failed=$((failed + 1))
   if [ $failed -ge 4 ]; then adb logcat -d > "$out/logcat.txt"; echo "Enough failures"; exit 1; fi
 }

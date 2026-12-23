@@ -430,7 +430,8 @@ private fun PlayerContent(
         }
         menu?.let { kind ->
             val close = { menu = null }
-            LookMenu(onDismiss = close) {
+            // Each menu starts at its top, wherever the one before was scrolled to.
+            key(kind) { LookMenu(onDismiss = close) {
                 when (kind) {
                     "speed" -> {
                         MenuHeader("Playback speed")
@@ -491,7 +492,7 @@ private fun PlayerContent(
                         if (refused.isNotEmpty()) MenuHeader("This mpv ignores: ${refused.joinToString()}")
                     }
                 }
-            }
+            } }
         }
     }
 }

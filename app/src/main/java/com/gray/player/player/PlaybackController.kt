@@ -62,7 +62,7 @@ class PlaybackController(
     /** Tracks picked by hand, by their place in the list, because each engine numbers them its own way; -1 is no subtitles. */
     private var audioPick: Int? = null
     private var subtitlePick: Int? = null
-    /** Not playing yet, and the next engine shouldn't start by itself either. */
+    /** Not started yet, or paused: another engine for this video shouldn't start by itself either. */
     private var waiting = false
     /** How long this video has really played since it was loaded. */
     private var playedMs = 0L
@@ -199,13 +199,17 @@ class PlaybackController(
     }
 
     /** Counts what is really watched, and saves the place every few seconds, so a crash costs next to nothing. */
-    private suspend fun follow(e: Engine) = e.state.map { it.playing }.distinctUntilChanged().collectLatest { playing ->
-        session.update()
-        if (playing) waiting = false
-        while (playing) {
-            delay(1_000)
-            playedMs += 1_000
-            if (playedMs % 5_000 == 0L) savePosition()
+    private suspend fun follow(e: Engine) {
+        var began = false
+        e.state.map { it.playing }.distinctUntilChanged().collectLatest { playing ->
+            session.update()
+            began = began || playing
+            waiting = staysPaused(waiting, began, e.state.value)
+            while (playing) {
+                delay(1_000)
+                playedMs += 1_000
+                if (playedMs % 5_000 == 0L) savePosition()
+            }
         }
     }
 
@@ -311,7 +315,6 @@ class PlaybackController(
     private fun canShift(): Boolean {
         val e = engine ?: return false
         if (e.canShift) return true
-        waiting = !e.state.value.playing // paused stays paused
         notice = "Switched to mpv, which can shift sound and subtitles"
         open(EngineKind.MPV, Decoder.HARDWARE_COMPATIBLE, e.positionMs)
         return false
@@ -377,3 +380,10 @@ class PlaybackController(
 
 /** Whether so much was watched that the video belongs under "Continue watching": 15 seconds, or a quarter of a short clip. */
 internal fun countsAsWatched(playedMs: Long, durationMs: Long) = playedMs >= minOf(15_000, durationMs / 4)
+
+/** Whether the next engine should start paused: yes after a pause, not after an engine that [began] stopped on an error. */
+internal fun staysPaused(before: Boolean, began: Boolean, now: EngineState): Boolean = when {
+    now.playing -> false
+    began && now.error == null -> true
+    else -> before
+}
