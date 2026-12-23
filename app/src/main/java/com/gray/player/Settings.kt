@@ -152,10 +152,12 @@ object Settings {
     val previewAutoplay = Setting("preview_autoplay", true)
 
     // Appearance
+    /** Where the one app colour comes from. "Per video": cards, sheet and player each use their own video's colour. */
+    val appColor = Setting("app_color", "Last played") // Last played, Wallpaper, Per video, Fixed
+    /** The colour of "Fixed", and the last resort of the others. */
     val accent = Setting("accent", "Red")
-    /** The resume card, the long-press sheet and the player take their colour from the video. */
-    val accentFromVideo = Setting("accent_from_video", false)
-    val highlight = Setting("highlight", "Cyan")
+    /** The last played video's colour (ARGB), kept so the app opens in it; 0 = none yet. */
+    val lastVideoColor = Setting("last_video_color", 0)
     val background = Setting("background", "OLED")
     val cornerRadius = Setting("corner_radius", 13)
     val seekThickness = Setting("seek_thickness", 2)
@@ -169,7 +171,6 @@ object Settings {
     val iconScale = Setting("icon_scale", 1.2f)
     val titleSize = Setting("title_size", 34)
     val showBorders = Setting("show_borders", false)
-    val showPathBar = Setting("show_path_bar", false)
     val showStoragePill = Setting("show_storage_pill", true)
     /** Height of the tab bar, without the system navigation-bar inset. */
     val navHeight = Setting("nav_height", 80)
@@ -195,7 +196,6 @@ object Settings {
     val playerGap = Setting("player_gap", 0)
     val playerPlaySize = Setting("player_play_size", 1.2f)
     val playerTrack = Setting("player_track", 0.15f)
-    val playerAccent = Setting("player_accent", "Red")
     val playerSeekAccent = Setting("player_seek_accent", true)
     val playerIconScale = Setting("player_icon_scale", 1.8f)
 
@@ -212,8 +212,6 @@ object Settings {
     val searchStyle = Setting("search_style", "Field") // Icon, Field, Floating
     val tileDetails = Setting("tile_details", "Short") // Full, Short, None
     val newMarker = Setting("new_marker", "Text") // Text, Tag, Off
-    val settingsPresets = Setting("settings_presets", "Posters") // Cards, Segmented, Posters
-    val settingsStyle = Setting("settings_style", "List") // List, Tiles, Grouped
     /** Masonry tiles: "Thumbnail shape" keeps the chosen shape, "Original" follows each video. */
     val masonryShape = Setting("masonry_shape", "Thumbnail shape")
 

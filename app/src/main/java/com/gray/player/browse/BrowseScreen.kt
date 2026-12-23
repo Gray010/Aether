@@ -161,22 +161,19 @@ fun BrowseScreen(
     val selecting = selected.isNotEmpty()
     val actions = rememberFileActions(onChanged = { selected = emptySet(); repository.refresh() })
 
-    // Not while another tab is on screen and this one is only kept nearby for a swipe.
-    BackHandler(enabled = active && (selecting || query.isNotEmpty() || folderId != null)) {
-        when {
-            selecting -> selected = emptySet()
-            query.isNotEmpty() -> query = ""
-            else -> onFolder(null)
-        }
-    }
-
     val all = videos.orEmpty()
     val allFolders = remember(all) { all.toFolders() }
     val folders = remember(allFolders, hidden, showHidden, sort, descending) {
         allFolders.filter { showHidden || it.id !in hidden }.sortedWith(folderComparator(sort, descending))
     }
     val unwatched = remember(allFolders, progress) { allFolders.associate { f -> f.id to f.videos.count { it.key !in progress } } }
-    val currentFolder = remember(allFolders, folderId) { folderId?.let { id -> allFolders.firstOrNull { it.id == id } } }
+    val currentFolder = remember(allFolders, folderId) { folderId?.let { folderAt(it, allFolders) } }
+    val crumbs = remember(allFolders, currentFolder) { currentFolder?.let { crumbsFor(it.path, allFolders) }.orEmpty() }
+    val up = { onFolder(crumbs.dropLast(1).lastOrNull()?.folderId) }
+    // Hidden folders stay out; the order is that of the folder list.
+    val subfolders = remember(folders, currentFolder, sort, descending) {
+        currentFolder?.let { foldersIn(it.path, folders).sortedWith(folderComparator(sort, descending)) }.orEmpty()
+    }
     val visible = remember(all, hidden, showHidden) { if (showHidden) all else all.filter { it.folderId !in hidden } }
     val videoOrder = remember(sort, descending) { videoComparator(sort, descending) }
     val shown = remember(visible, currentFolder, scope, query, favorites, videoOrder) {
@@ -188,8 +185,19 @@ fun BrowseScreen(
             else -> emptyList()
         }.sortedWith(videoOrder)
     }
-    val showFolders = query.isBlank() && currentFolder == null && scope == Scope.FOLDERS.ordinal
+    // Inside a folder that holds only folders, those are the list; next to videos they are chips in the header.
+    val folderList = if (currentFolder == null) folders else subfolders
+    val showFolders = query.isBlank() && if (currentFolder == null) scope == Scope.FOLDERS.ordinal else currentFolder.videos.isEmpty() && subfolders.isNotEmpty()
     val atRoot = query.isBlank() && currentFolder == null
+
+    // Not while another tab is on screen and this one is only kept nearby for a swipe.
+    BackHandler(enabled = active && (selecting || query.isNotEmpty() || folderId != null)) {
+        when {
+            selecting -> selected = emptySet()
+            query.isNotEmpty() -> query = ""
+            else -> up()
+        }
+    }
 
     val selectedVideos = remember(all, selected) { all.filter { it.id in selected } }
     CollapsingHeader(if (selecting) "${selected.size} selected" else currentFolder?.name ?: "Files", key = listOf(folderId, scope, layout), header = { Column {
@@ -209,29 +217,17 @@ fun BrowseScreen(
         } else ScreenHeader(
             title = currentFolder?.name ?: "Files",
             icon = AppIcons.Folder,
-            onBack = if (currentFolder != null) ({ onFolder(null) }) else null,
+            onBack = if (currentFolder != null) up else null,
         ) {
             if (searchStyle == "Icon") IconButton(onClick = { if (searchOpen) query = ""; searchOpen = !searchOpen }) {
                 Icon(Icons.Filled.Search, "Search", tint = Aether.Text, modifier = Modifier.size(iconSize(24)))
             }
         }
-        if (currentFolder != null && !selecting) {
-            val idByPath = remember(allFolders) { allFolders.associate { it.path.trim('/') to it.id } }
-            Breadcrumbs(remember(currentFolder.path, idByPath) { crumbsFor(currentFolder.path) { idByPath[it] } }, onRoot = { onFolder(null) }, onFolder = { onFolder(it) })
-        }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (currentFolder != null && !selecting) AddressBar(crumbs, onFolder)
             if (searchStyle == "Field" || searchOpen) SearchField(query, onChange = { query = it }, autoFocus = searchStyle != "Field" || focusSearch)
-            if (Settings.showPathBar.value) Text(
-                "/storage/emulated/0/" + (currentFolder?.path ?: ""),
-                color = Aether.Dim,
-                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.StartEllipsis,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Aether.Card)
-                    .border(1.dp, Aether.Border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-            )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PillText("${if (showFolders) folders.size else shown.size} items")
+                PillText("${if (showFolders) folderList.size else shown.size} items")
                 if (!floating) {
                     Spacer(Modifier.weight(1f))
                     LayoutStrip(layout) { Settings.look.value = "Custom"; store.setLayout(it) }
@@ -242,6 +238,11 @@ fun BrowseScreen(
                 if (Settings.scopeStyle.value == "Tabs") {
                     ScopeTabs(scope) { scope = it }
                 } else ChipRow(Scope.entries.map { it.label }, scope) { scope = it }
+            }
+            if (query.isBlank() && !selecting && !showFolders && subfolders.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    subfolders.forEach { Chip(it.name, false, onClick = { onFolder(it.id) }) }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -275,12 +276,15 @@ fun BrowseScreen(
                 verticalArrangement = Arrangement.spacedBy(gapY),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(folders, key = { it.id }) { folder ->
+                items(folderList, key = { it.id }) { folder ->
+                    // Hiding a folder that only holds folders hides all of those.
+                    val ids = folder.videos.map { it.folderId }.distinct()
+                    val isHidden = ids.all { it in hidden }
                     FolderItem(
-                        folder, folder.id in hidden, layout,
-                        unwatched = unwatched[folder.id] ?: 0,
+                        folder, isHidden, layout,
+                        unwatched = ids.sumOf { unwatched[it] ?: 0 },
                         onOpen = { onFolder(folder.id) },
-                        onToggleHidden = { store.toggleHidden(folder.id) },
+                        onToggleHidden = { ids.filter { (it in hidden) == isHidden }.forEach(store::toggleHidden) },
                     )
                 }
             }
@@ -463,38 +467,32 @@ private fun FolderItem(
     }
 }
 
-/** "Storage › Movies › 2024": scrolls sideways; every level that is a folder can be tapped to jump there. */
+/** "Storage › DCIM › Camera": tap any level to open it. Long paths scroll sideways and start at their end. */
 @Composable
-private fun Breadcrumbs(crumbs: List<Crumb>, onRoot: () -> Unit, onFolder: (String) -> Unit) {
+private fun AddressBar(crumbs: List<Crumb>, onFolder: (String?) -> Unit) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(crumbs, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Aether.Card).border(1.dp, Aether.Border, shape).horizontalScroll(scroll).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         crumbs.forEachIndexed { i, c ->
             if (i > 0) Icon(AppIcons.ChevronRight, null, tint = Aether.Dim, modifier = Modifier.size(16.dp))
             val last = i == crumbs.lastIndex
-            val open: (() -> Unit)? = when {
-                last -> null
-                c.isRoot -> onRoot
-                c.folderId != null -> ({ onFolder(c.folderId) })
-                else -> null
-            }
             Box(
                 Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
-                    .then(if (open != null) Modifier.clickable(onClick = open) else Modifier).padding(horizontal = 6.dp),
+                    .then(if (last) Modifier else Modifier.clickable(onClickLabel = "Open folder") { onFolder(c.folderId) }).padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    c.label, color = if (last) Aether.Text else if (open != null) Aether.Sub else Aether.Dim,
-                    fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                )
+                Text(c.label, color = if (last) Aether.Text else Aether.Sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }
 }
 
 @Composable
-internal fun SearchField(query: String, onChange: (String) -> Unit, autoFocus: Boolean = false) {
+internal fun SearchField(query: String, onChange: (String) -> Unit, autoFocus: Boolean = false, hint: String = "Search") {
     val focus = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
     val shape = RoundedCornerShape(16.dp)
@@ -513,7 +511,7 @@ internal fun SearchField(query: String, onChange: (String) -> Unit, autoFocus: B
             cursorBrush = SolidColor(Aether.Indigo),
             modifier = Modifier.weight(1f).focusRequester(focus),
             decorationBox = { field ->
-                if (query.isEmpty()) Text("Search", color = Aether.Dim, fontSize = 14.sp)
+                if (query.isEmpty()) Text(hint, color = Aether.Dim, fontSize = 14.sp)
                 field()
             },
         )

@@ -85,7 +85,9 @@ fun SeekBar(
             val y = size.height / 2
             val x = size.width * fraction.coerceIn(0f, 1f)
             val stroke = (Settings.seekThickness.value.dp + if (dragging) 2.dp else 0.dp).toPx()
-            drawLine(Color.White.copy(alpha = trackAlpha), Offset(0f, y), Offset(size.width, y), stroke, StrokeCap.Round)
+            // Only ahead of the position: under the coloured line, the track's soft edge would show as a pale rim.
+            val ahead = x + stroke / 2
+            if (ahead < size.width) drawLine(Color.White.copy(alpha = trackAlpha), Offset(ahead, y), Offset(size.width, y), stroke, StrokeCap.Round)
             drawLine(color, Offset(0f, y), Offset(x, y), stroke, StrokeCap.Round)
             val r = (Settings.seekThickness.value.dp + if (dragging) 5.dp else 2.dp).toPx()
             when {

@@ -138,10 +138,10 @@ fun detailsLineShown(labels: String, details: String) = labels != "Hidden" && de
 fun isNew(video: Video, progress: Progress?) =
     progress == null && System.currentTimeMillis() - video.dateAdded < Settings.newDays.value * DateUtils.DAY_IN_MILLIS
 
-/** "New · 12:04 · 1080p · 1.2 GB": what is shown after the marker follows the "Details" setting. */
+/** "New · 12:04 · 1.2 GB": what is shown after the marker follows the "Details" setting; [MetaLine] adds the resolution. */
 fun videoMeta(video: Video, progress: Progress?, sizeText: String): AnnotatedString = buildAnnotatedString {
     val details = when (Settings.tileDetails.value) {
-        "Full" -> listOfNotNull(formatDuration(video.durationMs).takeIf { video.durationMs > 0 }, video.quality, sizeText)
+        "Full" -> listOfNotNull(formatDuration(video.durationMs).takeIf { video.durationMs > 0 }, sizeText)
         "Short" -> listOfNotNull(formatDuration(video.durationMs).takeIf { video.durationMs > 0 })
         else -> emptyList()
     }
@@ -154,17 +154,33 @@ fun videoMeta(video: Video, progress: Progress?, sizeText: String): AnnotatedStr
     append(details.joinToString(" \u00B7 "))
 }
 
+/** The details line with the resolution in a small outlined tag after it: 0:12 [4K]. */
 @Composable
-private fun TitleAndMeta(title: String, meta: AnnotatedString, modifier: Modifier, maxLines: Int = 1, label: String? = null) {
+private fun MetaLine(meta: AnnotatedString, quality: String?, color: Color) {
+    val size = Settings.metaSize.value.sp
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (meta.isNotEmpty()) Text(meta, color = color, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (quality != null) Text(
+            quality, color = color, fontSize = size, lineHeight = size, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+            modifier = Modifier.border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
+        )
+    }
+}
+
+/** The resolution to show in the tag; "Details: None" hides it with the rest of the line. */
+private fun tagOf(video: Video) = video.quality.takeIf { Settings.tileDetails.value != "None" }
+
+@Composable
+private fun TitleAndMeta(title: String, meta: AnnotatedString, modifier: Modifier, maxLines: Int = 1, label: String? = null, quality: String? = null) {
     Column(modifier) {
         Text(
             title, color = Aether.Text, fontSize = Settings.nameSize.value.sp, fontWeight = FontWeight.Medium,
             maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         )
         if (label != null) ParentLabel(label)
-        if (meta.isNotEmpty()) {
+        if (meta.isNotEmpty() || quality != null) {
             Spacer(Modifier.height(2.dp))
-            Text(meta, color = Aether.Sub, fontSize = Settings.metaSize.value.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            MetaLine(meta, quality, Aether.Sub)
         }
     }
 }
@@ -219,7 +235,7 @@ fun VideoTile(
                         maxLines = Settings.titleLines.value, overflow = TextOverflow.Ellipsis,
                     )
                     val meta = videoMeta(video, progress, Formatter.formatShortFileSize(context, video.size))
-                    if (meta.isNotEmpty()) Text(meta, color = Color.White.copy(alpha = 0.85f), fontSize = Settings.metaSize.value.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    MetaLine(meta, tagOf(video), Color.White.copy(alpha = 0.85f))
                 }
             }
             if (labels != "Below" && onMore != null) {
@@ -237,6 +253,7 @@ fun VideoTile(
                     Modifier.weight(1f),
                     maxLines = Settings.titleLines.value,
                     label = location,
+                    quality = tagOf(video),
                 )
                 if (onMore != null) MoreButton(onMore, "More options for $title")
             }
@@ -272,6 +289,7 @@ fun VideoRow(
             Modifier.weight(1f),
             maxLines = Settings.titleLines.value,
             label = location,
+            quality = tagOf(video),
         )
         MoreButton(onMore, "More options for ${video.name}")
     }
