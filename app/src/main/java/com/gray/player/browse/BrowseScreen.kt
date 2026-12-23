@@ -261,7 +261,7 @@ fun BrowseScreen(
         Spacer(Modifier.height(12.dp))
     } }) { top, barBottom ->
         val openMenu = { v: Video -> menu.open(v, onSelect = { selected = selected + v.id }) }
-        val side = Settings.sideMargin.value.dp
+        val side = pageMargin()
         val gapX = Settings.gapAcross.value.dp
         val gapY = if (layout.listLike) 10.dp else Settings.gapDown.value.dp
         val bottom = (if (floating) 96.dp else 32.dp) + LocalBarSpace.current

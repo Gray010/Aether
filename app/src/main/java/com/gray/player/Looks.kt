@@ -49,7 +49,7 @@ object Looks {
             "Wall", "Pictures only, chrome floats", Layout.GRID,
             "corner_radius" to 4, "home_header" to "Chips", "home_continue" to "Dock", "home_recent" to "Wall",
             "home_folders" to "Chips", "gallery_style" to "Masonry", "search_style" to "Floating", "gap_across" to 4,
-            "gap_down" to 4, "side_margin" to 4, "labels" to "Hidden", "thumb_aspect" to "Original", "new_marker" to "Tag",
+            "gap_down" to 4, "side_margin" to 12, "labels" to "Hidden", "thumb_aspect" to "Original", "new_marker" to "Tag",
             "folder_style" to "Mosaic", "folder_aspect" to "1:1",
         ),
         look(

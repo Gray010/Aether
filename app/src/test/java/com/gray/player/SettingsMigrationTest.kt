@@ -16,6 +16,13 @@ class SettingsMigrationTest {
     }
 
     @Test
+    fun oldNarrowMarginsWiden() {
+        assertEquals(12, Settings.migrate("side_margin", 4))
+        assertEquals(20, Settings.migrate("side_margin", 20))
+        assertEquals(4, Settings.migrate("gap_down", 4))
+    }
+
+    @Test
     fun lengthShownOnce() {
         assertFalse(showLengthBadge(true, 1000, detailsShown = true))
         assertTrue(showLengthBadge(true, 1000, detailsShown = false))

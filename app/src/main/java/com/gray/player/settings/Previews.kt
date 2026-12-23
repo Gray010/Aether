@@ -63,6 +63,7 @@ import com.gray.player.browse.StorageMeter
 import com.gray.player.browse.Thumbnail
 import com.gray.player.browse.VideoRow
 import com.gray.player.browse.VideoTile
+import com.gray.player.browse.pageMargin
 import com.gray.player.browse.sections
 import com.gray.player.data.Folder
 import com.gray.player.data.Layout
@@ -83,7 +84,7 @@ val LocalFilesLayout = compositionLocalOf { Layout.GRID }
 /** A setting row: title and value, then the control under it, or beside it when [inline]. */
 @Composable
 fun SettingRow(title: String, value: String?, control: @Composable () -> Unit, inline: Boolean = false, subtitle: String? = null) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Inline rows keep the subtitle beside the switch, so the switch stays centred on both lines.
             Column(Modifier.weight(1f)) {
@@ -158,7 +159,7 @@ fun KnobPreview(kind: Preview) {
             }
         }
         Preview.Group -> Mini(360, 240) {
-            val side = Settings.sideMargin.value.dp
+            val side = pageMargin()
             Column(Modifier.padding(horizontal = side)) {
                 sections(Samples, Settings.groupBy.value).take(3).forEach { (title, list) ->
                     if (title.isNotEmpty()) SectionHeader(title)
@@ -169,7 +170,7 @@ fun KnobPreview(kind: Preview) {
             }
         }
         Preview.Sticky -> Mini(360, 240) {
-            val side = Settings.sideMargin.value.dp
+            val side = pageMargin()
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Samples.chunked(2).forEach { row ->
@@ -215,7 +216,7 @@ private fun Tile(video: Video, progress: Progress?) {
 @Composable
 private fun GridSample() {
     val layout = LocalFilesLayout.current
-    val side = Settings.sideMargin.value.dp
+    val side = pageMargin()
     if (layout == Layout.LIST || layout == Layout.TREE) {
         Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Samples.take(3).forEach { VideoRow(it, null, null, onClick = {}, onLongClick = {}, onMore = {}) }

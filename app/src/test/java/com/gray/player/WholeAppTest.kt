@@ -21,6 +21,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -121,11 +124,33 @@ class WholeAppTest {
             compose.onNode(hasText("The file is gone", substring = true)).assertIsDisplayed()
             compose.onNode(hasText("Play")).assertDoesNotExist()
             shot("player-missing")
+            compose.onNode(hasContentDescription("Engine settings")).performClick()
+            compose.onNode(hasText("Decoder")).assertIsDisplayed()
+            it.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
             // A notice in this tab stays off the picture and its buttons.
             it.onActivity { a -> a.controller.notice = "Stutter detected: switched to mpv (Hardware compatible)" }
             shot("player-notice")
             val notice = compose.onNode(hasText("Stutter detected", substring = true)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             assertTrue(notice.top >= compose.onNode(hasContentDescription("Video")).fetchSemanticsNode().boundsInRoot.bottom)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xhdpi")
+    fun aFolderLinesUpWithItsHeader() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Settings.sideMargin.value = 12
+            compose.waitForIdle()
+            tab("Files")
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Trips")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(hasText("Trips")).onLast().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("6 items")).fetchSemanticsNodes().isNotEmpty() }
+            shot("folder")
+            fun left(what: SemanticsMatcher) = compose.onAllNodes(what).onFirst().fetchSemanticsNode().boundsInRoot.left
+            val edge = 12 * 2f // xhdpi
+            assertEquals(edge, left(hasText("6 items")), 1f)
+            assertEquals(edge, left(isHeading() and hasText("19", substring = true)), 1f) // the month
+            assertEquals(edge, left(hasText("Clip", substring = true) and hasClickAction()), 1f)
         }
     }
 

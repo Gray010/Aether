@@ -82,6 +82,7 @@ import com.gray.player.browse.CollapsingHeader
 import com.gray.player.browse.ScreenHeader
 import com.gray.player.browse.SearchField
 import com.gray.player.browse.SeekBar
+import com.gray.player.browse.pageMargin
 import com.gray.player.data.Layout
 import com.gray.player.data.Store
 import com.gray.player.data.Video
@@ -149,7 +150,7 @@ fun SettingsScreen(app: App, videos: List<Video>) {
 
     CompositionLocalProvider(LocalFilesLayout provides layout, LocalPreviewFocus provides { preview = it }) {
         Row(Modifier.fillMaxSize()) {
-            if (wide) pane(Modifier.weight(0.7f).fillMaxHeight().padding(start = 16.dp, top = 12.dp, bottom = 12.dp + LocalBarSpace.current))
+            if (wide) pane(Modifier.weight(0.7f).fillMaxHeight().padding(start = pageMargin(), top = 12.dp, bottom = 12.dp + LocalBarSpace.current))
             Box(Modifier.weight(1f)) {
                 val title = open?.first?.title ?: "Settings"
                 CollapsingHeader(
@@ -157,8 +158,8 @@ fun SettingsScreen(app: App, videos: List<Video>) {
                     key = page,
                     header = { ScreenHeader(title, Icons.Filled.SettingsIcon, onBack = if (open != null) ({ page = null }) else null) },
                     pinned = {
-                        if (open == null) Box(Modifier.padding(horizontal = 16.dp)) { SearchField(query, { query = it }, hint = "Search settings") }
-                        else if (!wide) pane(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height((screenHeight * 0.24f).coerceIn(150.dp, 260.dp)))
+                        if (open == null) Box(Modifier.padding(horizontal = pageMargin())) { SearchField(query, { query = it }, hint = "Search settings") }
+                        else if (!wide) pane(Modifier.padding(horizontal = pageMargin()).fillMaxWidth().height((screenHeight * 0.24f).coerceIn(150.dp, 260.dp)))
                         Spacer(Modifier.height(8.dp))
                     },
                 ) { top, _ ->
@@ -232,7 +233,7 @@ private fun LazyListScope.resultItems(book: List<Pair<Page, List<Knob>>>, query:
         item(key = "reset") { Action(RESET, RESET_HINT, color = Aether.Danger, onClick = onReset) }
     }
     if (!found) item(key = "none") {
-        Text("No setting matches \"$query\"", color = Aether.Sub, fontSize = AetherText.Body, modifier = Modifier.padding(16.dp))
+        Text("No setting matches \"$query\"", color = Aether.Sub, fontSize = AetherText.Body, modifier = Modifier.padding(pageMargin()))
     }
 }
 
@@ -240,7 +241,7 @@ private fun LazyListScope.resultItems(book: List<Pair<Page, List<Knob>>>, query:
 @Composable
 private fun PageRow(page: Page, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = pageMargin(), vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp).clip(Corners.Medium).background(Aether.Card), Alignment.Center) {
@@ -260,7 +261,7 @@ private fun PageRow(page: Page, onClick: () -> Unit) {
 private fun FineRow(count: Int, unfolded: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
-            .semantics { stateDescription = if (unfolded) "Expanded" else "Collapsed" }.padding(horizontal = 16.dp),
+            .semantics { stateDescription = if (unfolded) "Expanded" else "Collapsed" }.padding(horizontal = pageMargin()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Fine tuning", color = Aether.Text, fontSize = AetherText.Body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -274,7 +275,7 @@ private fun FineRow(count: Int, unfolded: Boolean, onClick: () -> Unit) {
 private fun ResultHeading(page: String, section: String?, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().heightIn(min = TouchSize).clickable(onClickLabel = "Open $page", onClick = onClick)
-            .semantics { heading() }.padding(horizontal = 16.dp),
+            .semantics { heading() }.padding(horizontal = pageMargin()),
         Alignment.CenterStart,
     ) {
         Text(if (section == null) page else "$page · $section", color = Aether.Indigo, fontSize = AetherText.Body, fontWeight = FontWeight.Bold)
@@ -284,7 +285,7 @@ private fun ResultHeading(page: String, section: String?, onClick: () -> Unit) {
 /** The six looks as cards; the active one is marked. */
 @Composable
 internal fun LookPicker(active: String, onPick: (Look) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = pageMargin()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Looks.all.forEach { look ->
             val on = look.name == active
             val shape = RoundedCornerShape((Settings.cornerRadius.value + 2).dp)
@@ -334,7 +335,7 @@ private fun LookMini(look: Look, modifier: Modifier) {
 
 @Composable
 internal fun Section(title: String) {
-    SectionLabel(title, Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 6.dp))
+    SectionLabel(title, Modifier.padding(start = pageMargin(), end = pageMargin(), top = 22.dp, bottom = 6.dp))
 }
 
 @Composable
@@ -451,7 +452,7 @@ internal fun fmt(f: Float) = "%.2f".format(java.util.Locale.US, f).trimEnd('0').
 
 @Composable
 internal fun Action(title: String, subtitle: String, color: Color = Aether.Text, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = pageMargin(), vertical = 12.dp)) {
         Text(title, color = color, fontSize = AetherText.Body, fontWeight = FontWeight.Medium)
         Text(subtitle, color = Aether.Dim, fontSize = AetherText.Caption)
     }

@@ -67,7 +67,7 @@ class PlaybackController(
     /** Tracks picked by hand, by their place in the list, because each engine numbers them its own way; -1 is no subtitles. */
     private var audioPick: Int? = null
     private var subtitlePick: Int? = null
-    /** Not started yet, or paused: another engine for this video shouldn't start by itself either. */
+    /** Paused: another engine for this video shouldn't start by itself either. */
     private var waiting = false
     /** How long this video has really played since it was loaded. */
     private var playedMs = 0L
@@ -88,13 +88,12 @@ class PlaybackController(
         runCatching { power.addThermalStatusListener(context.mainExecutor, thermalListener) }
     }
 
-    /** [play] false shows the first frame and waits. */
-    fun load(data: Uri, name: String, fromStart: Boolean = false, key: String = data.toString(), play: Boolean = true) {
+    fun load(data: Uri, name: String, fromStart: Boolean = false, key: String = data.toString()) {
         if (uri != null) savePosition()
         uri = data
         title = name
         this.key = key
-        waiting = !play
+        waiting = false
         playedMs = 0
         val start = if (fromStart || Settings.resumeMode.value == "Start") 0L else store.resumePosition(key)
         loadJob?.cancel()
@@ -244,7 +243,7 @@ class PlaybackController(
     /** Steps to the next decoder; false when it stays on this one. */
     private fun onStutter(from: Engine): Boolean {
         if (choice != EngineKind.AUTO) {
-            notice = "Stuttering. Pick Auto under ⋮ > Engine to let Aether find a better decoder"
+            notice = "Stuttering. Pick Auto in the gear menu to let Aether find a better decoder"
             return false
         }
         val p = probe

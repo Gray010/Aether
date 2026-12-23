@@ -219,7 +219,7 @@ internal fun LazyListScope.continueSection(d: HomeData) = with(d) {
 }
 
 internal fun LazyListScope.recentSection(d: HomeData) = with(d) {
-    val side = Settings.sideMargin.value.dp
+    val side = pageMargin()
     val recentMode = Settings.homeRecent.value
     if (added.isNotEmpty() && recentMode != "Off") {
         item { Section("Recently added", "See all", onHint = onSeeAll) }

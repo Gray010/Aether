@@ -20,6 +20,7 @@ import com.gray.player.Look
 import com.gray.player.Looks
 import com.gray.player.Settings
 import com.gray.player.browse.AppIcons
+import com.gray.player.browse.pageMargin
 import com.gray.player.data.Layout
 import com.gray.player.data.SortBy
 import com.gray.player.data.canScanHidden
@@ -165,7 +166,7 @@ private fun Rows.lookRows(actions: Actions) {
             LookPicker(active, actions.onLook)
             if (active == "Custom") Text(
                 "Custom: your own mix. Pick a look to start over.",
-                color = Aether.Dim, fontSize = AetherText.Caption, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                color = Aether.Dim, fontSize = AetherText.Caption, modifier = Modifier.padding(horizontal = pageMargin(), vertical = 6.dp),
             )
         }
     }
@@ -252,7 +253,7 @@ private fun Rows.filesRows(actions: Actions) {
         int("Thumbnail size", Settings.tileMinWidth, 110..280, Preview.Grid, step = 10) { "$it dp" }
         int("Gap across", Settings.gapAcross, 0..24, Preview.Grid) { "$it dp" }
         int("Gap down", Settings.gapDown, 0..32, Preview.Grid) { "$it dp" }
-        int("Side margin", Settings.sideMargin, 0..24, Preview.Grid) { "$it dp" }
+        int("Side margin", Settings.sideMargin, Settings.MIN_SIDE_MARGIN..24, Preview.Grid) { "$it dp" }
         toggle("Pin section titles while scrolling", null, Settings.stickySections, Preview.Sticky)
         int("Tree indent", Settings.treeIndent, 8..40, Preview.Tree) { "$it dp" }
         toggle("Tree opens fully expanded", null, Settings.treeExpanded, Preview.Tree)
@@ -392,7 +393,7 @@ private fun Rows.gestureRows(actions: Actions) {
     choice("Colour", null, SubtitleStyle.colors.keys.map { it to it }, Settings.subtitleColor)
     int("Height above the bottom", Settings.subtitlePosition, 0..40, step = 2) { "$it%" }
     custom("Sample") {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(Corners.Medium).background(Color(0xFF2B3446)).height(120.dp)) {
+        Box(Modifier.padding(horizontal = pageMargin(), vertical = 8.dp).fillMaxWidth().clip(Corners.Medium).background(Color(0xFF2B3446)).height(120.dp)) {
             CueText("This is how subtitles look", 120.dp)
         }
     }

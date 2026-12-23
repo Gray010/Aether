@@ -92,9 +92,9 @@ median=$(printf '%s\n' "${times[@]}" | sort -n | sed -n 3p)
 say "Cold start" "${times[*]} ms, median $median ms (limit $limit)"
 [ "$median" -le "$limit" ] || bad "Cold start" "median $median ms"
 
-# --- The Player tab waits for a tap, and looking at it leaves no trace
-tap Player; sleep 3
-s=$(state); case "$s" in *PLAYING*|3) bad "Player tab" "plays by itself: $s";; *) echo "ok: Player tab waits";; esac
+# --- The Player tab plays the last video by itself, and a short look leaves no trace
+tap Player; sleep 5
+s=$(state); case "$s" in *PLAYING*|3) echo "ok: Player tab plays";; *) bad "Player tab" "didn't start by itself: $s";; esac
 fresh; dump; [ -n "$(find_ui "Continue")" ] && bad "Player tab" "opening it put a video under Continue watching"
 
 # --- Long-press on Home, series, episode names

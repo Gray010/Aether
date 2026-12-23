@@ -34,7 +34,7 @@ object Settings {
         fun load() {
             state = when (default) {
                 is Boolean -> prefs.getBoolean(key, default)
-                is Int -> prefs.getInt(key, default)
+                is Int -> prefs.getInt(key, default).let { stored -> migrate(key, stored).also { if (it != stored) prefs.edit { putInt(key, it) } } }
                 is Float -> prefs.getFloat(key, default)
                 is String -> {
                     val stored = prefs.getString(key, default) ?: default
@@ -58,6 +58,12 @@ object Settings {
 
     /** Renamed option values: "Crop" became "Fill" for Thumbnail fit. */
     fun migrate(key: String, value: String): String = if (key == "thumb_fit" && value == "Crop") "Fill" else value
+
+    /** Below this the screens' edges can't line up with their headers. */
+    const val MIN_SIDE_MARGIN = 12
+
+    /** "Side margin" once went down to 0. */
+    fun migrate(key: String, value: Int): Int = if (key == "side_margin") value.coerceAtLeast(MIN_SIDE_MARGIN) else value
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)

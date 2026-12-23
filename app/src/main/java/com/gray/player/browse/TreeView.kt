@@ -111,7 +111,7 @@ fun TreeList(
     val rows = remember(tree, collapsed, order) { flatten(tree, collapsed, order) }
     val allCollapsed = collapsed.containsAll(everything)
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = top, bottom = 24.dp + LocalBarSpace.current)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pageMargin(), end = pageMargin() - 8.dp, top = top, bottom = 24.dp + LocalBarSpace.current)) {
         item {
             Row(Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.End) {
                 Text(

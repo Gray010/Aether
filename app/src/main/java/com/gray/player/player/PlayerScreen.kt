@@ -470,7 +470,6 @@ private fun PlayerContent(
                         }
                         MenuItem("Subtitles", AppIcons.ClosedCaption, value = state.subtitles.firstOrNull { it.id == state.subtitle }?.label ?: "Off") { menu = "subs" }
                         MenuItem("Sound", AppIcons.SoundLine, value = state.audios.firstOrNull { it.id == state.audio }?.label) { menu = "sound" }
-                        MenuItem("Engine", AppIcons.Settings, value = engine.kind.label) { menu = "engine" }
                         MenuItem(if (zoom > 1f) "Fit to screen" else "Fill screen", AppIcons.Fullscreen) { zoom = if (zoom > 1f) 1f else fillZoom; close() }
                         if (!inline) MenuItem("Rotate", AppIcons.ScreenRotation) { onRotate(); close() }
                         MenuItem("Play in the background", AppIcons.HeadphonesLine, value = if (Settings.backgroundPlay.value) "On" else "Off") {

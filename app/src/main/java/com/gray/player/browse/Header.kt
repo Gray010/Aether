@@ -90,7 +90,7 @@ fun ScreenHeader(
     val compact = Settings.homeHeader.value == "Compact"
     Row(
         // As tall with buttons as without, so the title stays put from tab to tab.
-        modifier.fillMaxWidth().padding(start = pageMargin(), end = 8.dp, top = Settings.headerTop.value.dp, bottom = Settings.headerBottom.value.dp).heightIn(min = TouchSize),
+        modifier.fillMaxWidth().padding(start = if (onBack != null) iconMargin() else pageMargin(), end = iconMargin(), top = Settings.headerTop.value.dp, bottom = Settings.headerBottom.value.dp).heightIn(min = TouchSize),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -109,8 +109,11 @@ fun ScreenHeader(
     }
 }
 
-/** The space left and right of everything: "Side margin", but never so little that text touches the edge. */
-fun pageMargin(): Dp = Settings.sideMargin.value.coerceAtLeast(8).dp
+/** The space left and right of everything on every screen, so headers, lists and tiles share one edge. */
+fun pageMargin(): Dp = Settings.sideMargin.value.dp
+
+/** The margin for an icon button at the edge: its drawing lines up, not the empty space around it. */
+private fun iconMargin(): Dp = (pageMargin() - (TouchSize - iconSize(24)) / 2).coerceAtLeast(0.dp)
 
 /** A pill-shaped choice: drawn [Settings.chipHeight] tall, with a 48 dp tap area. */
 @Composable
@@ -165,7 +168,7 @@ fun StorageMeter(videos: Int, folders: Int, modifier: Modifier = Modifier) {
         }.getOrNull()
     }
     val size = Settings.metaSize.value.sp
-    Row(modifier.fillMaxWidth().padding(horizontal = Settings.sideMargin.value.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(horizontal = pageMargin()), verticalAlignment = Alignment.CenterVertically) {
         Text("$videos videos \u00B7 $folders folders", color = Aether.Dim, fontSize = size, maxLines = 1)
         if (usage == null) return@Row
         val (used, total) = usage

@@ -360,7 +360,7 @@ internal fun BoxScope.LookControls(
     }
     val time = @Composable { if (combined) CombinedTime(position, durationMs) }
 
-    // Top: back, title, then extras (if on top), full screen and the menu.
+    // Top: back, title, then extras (if on top), full screen, the menu and the engine.
     Row(
         Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = edge, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -375,6 +375,7 @@ internal fun BoxScope.LookControls(
             LookButton(if (inline) AppIcons.Fullscreen else AppIcons.FullscreenExit, if (inline) "Full screen" else "Exit full screen", onClick = onFullscreen)
         }
         LookButton(AppIcons.MoreVert, "More") { onMenu("more") }
+        LookButton(AppIcons.Settings, "Engine settings") { onMenu("engine") }
     }
 
     if (broken) return

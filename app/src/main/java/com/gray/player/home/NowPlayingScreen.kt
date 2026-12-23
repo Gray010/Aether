@@ -105,9 +105,9 @@ fun NowPlayingScreen(
     if (askLink) {
         OpenLinkDialog(recent.filter { it.startsWith("http") }, onDismiss = { askLink = false }) { askLink = false; onOpenLink(it) }
     }
-    // Nothing loaded yet: get the last played video (or the newest) ready, so the tab is never empty. It waits for a tap to play.
+    // Nothing loaded yet: play the last played video (or the newest), so the tab is never empty.
     LaunchedEffect(current, active) {
-        if (active && controller.uri == null && current != null) controller.load(current.uri, current.name, key = current.key, play = false)
+        if (active && controller.uri == null && current != null) controller.load(current.uri, current.name, key = current.key)
     }
 
     val side = pageMargin()
