@@ -12,7 +12,10 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -63,6 +66,20 @@ class WholeAppTest {
     @Test @Config(qualifiers = "w411dp-h891dp-xhdpi") fun phone() { look("phone") }
     @Test @Config(qualifiers = "w891dp-h411dp-land-xhdpi") fun phoneLyingDown() { look("land") }
     @Test @Config(qualifiers = "w1200dp-h750dp-land-hdpi") fun tablet() { look("tablet") }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xhdpi")
+    fun settingsPages() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            tab("Settings")
+            for ((section, row) in listOf("Look" to "Licences", "Player" to "OpenSubtitles key")) {
+                compose.onAllNodes(hasText(section)).onFirst().performClick()
+                compose.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(row))
+                shot("settings-$row")
+            }
+        }
+    }
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-xhdpi")

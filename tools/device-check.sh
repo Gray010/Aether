@@ -117,7 +117,11 @@ adb shell dumpsys activity services "$app" | grep -q "isForeground=true" && bad 
 
 # --- Hidden videos
 adb shell appops set "$app" MANAGE_EXTERNAL_STORAGE allow
-fresh; tap Settings; shot settings
+adb root > /dev/null; sleep 2; adb wait-for-device # to switch the scan on without hunting for its row
+adb shell am force-stop "$app"
+adb shell "sed -i 's#</map>#<boolean name=\"scan_hidden\" value=\"true\" /></map>#' /data/data/$app/shared_prefs/settings.xml"
+fresh; tap Files; expect "hidden folder" ".Secret"; shot hidden
+tap Settings; shot settings
 
 # --- mpv
 id=$(adb shell content query --uri content://media/external/video/media --projection _id --where "\"_display_name='old.avi'\"" | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p')
