@@ -9,18 +9,26 @@ failed=0
 
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 say() { echo "::notice title=$1::$2"; }
-bad() { echo "::error title=$1::$2"; shot "failed-${1// /-}"; failed=1; }
+bad() {
+  shot "failed-${1// /-}"
+  echo "::error title=$1::$2. On the screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' "$out/ui.xml" 2> /dev/null | cut -d'"' -f2 | head -25 | tr '\n' '|')"
+  failed=$((failed + 1))
+  if [ $failed -ge 4 ]; then adb logcat -d > "$out/logcat.txt"; echo "Enough failures"; exit 1; fi
+}
 # Only for still screens: uiautomator gives up on one that keeps changing, such as a playing video.
 dump() { adb shell rm -f /sdcard/ui.xml; timeout 15 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-out cat /sdcard/ui.xml > "$out/ui.xml" 2> /dev/null; }
-# Prints the middle of the first element whose text or description contains $1.
+# Prints the middle of the first element whose text or description is $1, or else contains it.
 find_ui() {
   python3 - "$out/ui.xml" "$1" <<'P'
 import re, sys, html
+found = []
 for m in re.finditer(r'<node [^>]*>', open(sys.argv[1], encoding='utf-8', errors='replace').read()):
     get = lambda k: html.unescape((re.search(' ' + k + r'="([^"]*)"', m[0]) or [0, ''])[1])
-    if sys.argv[2] in get('text') or sys.argv[2] in get('content-desc'):
-        x1, y1, x2, y2 = map(int, re.findall(r'\d+', get('bounds')))
-        if x2 > x1 and y2 > y1: print((x1 + x2) // 2, (y1 + y2) // 2); break
+    said = [get('text'), get('content-desc')]
+    x1, y1, x2, y2 = map(int, re.findall(r'\d+', get('bounds')))
+    if any(sys.argv[2] in t for t in said) and x2 > x1 and y2 > y1:
+        found.append((sys.argv[2] not in said, len(found), (x1 + x2) // 2, (y1 + y2) // 2))
+if found: print(*min(found)[2:])
 P
 }
 sees() { for _ in 1 2 3; do dump; [ -n "$(find_ui "$1")" ] && return 0; sleep 1; done; return 1; }
@@ -59,10 +67,10 @@ adb shell content call --uri content://media --method scan_volume --arg external
 adb install -r "$apk" || exit 1
 adb logcat -c
 start > /dev/null; sleep 2
-dump; for _ in 1 2; do
-  p=$(find_ui "Don’t allow"); [ -z "$p" ] && p=$(find_ui "Don't allow"); [ -z "$p" ] && p=$(find_ui "t allow")
-  [ -n "$p" ] && adb shell input tap $p; sleep 2; dump; [ -n "$(find_ui "Open settings")" ] && break
-  q=$(find_ui "Allow"); [ -z "$(find_ui "t allow")" ] && [ -n "$q" ] && { tap Allow; sleep 1; dump; }
+for _ in 1 2; do
+  sleep 1; dump; p=$(find_ui "t allow"); [ -n "$p" ] && adb shell input tap $p; sleep 2; dump
+  [ -n "$(find_ui "Open settings")" ] && break
+  adb shell input tap $(find_ui "Allow"); sleep 1
 done
 shot access
 expect "refused access" "Open settings"
@@ -139,4 +147,4 @@ if grep -q "FATAL EXCEPTION\|Fatal signal.*gray\|ANR in $app" "$out/logcat.txt";
 fi
 r=$(grep "Refused option" "$out/logcat.txt" | sed 's/.*Refused option //' | sort -u | tr '\n' ' ')
 [ -n "$r" ] && bad "mpv options" "This libmpv no longer knows: $r"
-exit $failed
+[ $failed -eq 0 ]
