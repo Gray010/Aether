@@ -74,20 +74,27 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the notes compare the changelog with the last release's
       - uses: actions/download-artifact@v5
         with:
           name: aether-${{ github.run_number }}
+      # The app shows the lines that start with "- " as what's new, so nothing else may start like that.
       - run: |
+          tools/release-notes.sh > notes.md
           if [ "$GITHUB_REF" = refs/heads/main ]; then
+            printf '\n## Install\n\n%s\n' "Install aether-${GITHUB_RUN_NUMBER}.apk on your phone; it updates the previous version in place. armeabi-v7a is for old 32-bit phones, x86_64 for emulators and Chromebooks." >> notes.md
             gh release create "v2.2.${GITHUB_RUN_NUMBER}" aether-*.apk --latest --target "$GITHUB_SHA" \
               --title "Aether 2.2.${GITHUB_RUN_NUMBER}" \
-              --notes "Install aether-${GITHUB_RUN_NUMBER}.apk on your phone; it updates the previous version in place. armeabi-v7a is for old 32-bit phones, x86_64 for emulators and Chromebooks."
+              --notes-file notes.md
           else
+            printf '\n%s\n' "Unreleased build of ${GITHUB_SHA::7}, for testing." >> notes.md
             tag="preview-${GITHUB_REF_NAME//\//-}"
             gh release delete "$tag" --yes --cleanup-tag || true
             gh release create "$tag" aether-*.apk --prerelease --target "$GITHUB_SHA" \
               --title "Preview build #${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})" \
-              --notes "Unreleased build of ${GITHUB_SHA::7}, for testing."
+              --notes-file notes.md
           fi
 
   # A deleted branch takes its preview along.

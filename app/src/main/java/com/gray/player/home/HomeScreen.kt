@@ -38,7 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +93,7 @@ import com.gray.player.data.title
 import com.gray.player.data.VideoRepository
 import com.gray.player.iconSize
 import com.gray.player.isWide
+import com.gray.player.settings.WhatsNew
 import com.gray.player.titleFont
 import com.gray.player.videoAccent
 
@@ -157,7 +160,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = top, bottom = (if (dock) 104.dp else 26.dp) + LocalBarSpace.current)) {
                 item { UpdateCard(updater) }
-                if (onAddMore != null) item { NoticeCard("Aether sees only the videos you picked", "Add more", onAddMore) }
+                if (onAddMore != null) item { NoticeCard("Aether sees only the videos you picked", "Add more", onAction = onAddMore) }
                 if (all.isEmpty()) {
                     item { EmptyState(AppIcons.FilesLine, "No videos on this phone yet", "Copy some over, or play them from your computer or NAS.", "Add a network share", onNetwork) }
                 }
@@ -304,15 +307,16 @@ private fun SpaceTile(folder: Folder, unwatched: Int, modifier: Modifier, onClic
     }
 }
 
-/** One line of news with one thing to do about it. */
+/** One line of news with one thing to do about it, and maybe more to read first. */
 @Composable
-fun NoticeCard(text: String, action: String, onAction: () -> Unit) {
+fun NoticeCard(text: String, action: String, onMore: (() -> Unit)? = null, onAction: () -> Unit) {
     Row(
         Modifier.padding(horizontal = pageMargin()).padding(bottom = 8.dp).fillMaxWidth().clip(CardShape).background(Aether.Card)
             .border(1.dp, Aether.Border, CardShape).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, color = Aether.Text, fontSize = AetherText.Body, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+        if (onMore != null) TextButton(onMore) { Text("What's new", color = Aether.Indigo) }
         TextButton(onAction) { Text(action, color = Aether.Indigo) }
     }
 }
@@ -320,8 +324,13 @@ fun NoticeCard(text: String, action: String, onAction: () -> Unit) {
 /** Only there when there is a newer version, or its download. */
 @Composable
 private fun UpdateCard(updater: Updater) {
+    var reading by remember { mutableStateOf(false) }
     when (val state = updater.state.collectAsStateWithLifecycle().value) {
-        is UpdateState.Available -> NoticeCard("Aether ${state.release.name} is out", "Update") { updater.install(state.release) }
+        is UpdateState.Available -> {
+            val release = state.release
+            NoticeCard("Aether ${release.name} is out", "Update", onMore = { reading = true }.takeIf { release.notes.isNotEmpty() }) { updater.install(release) }
+            if (reading) WhatsNew(release, onDismiss = { reading = false }) { updater.install(release) }
+        }
         is UpdateState.Downloading -> NoticeCard("Downloading Aether ${state.release.name}", "${(state.fraction * 100).toInt()}%") {}
         is UpdateState.Failed -> NoticeCard(state.message, "Try again") { updater.check() }
         else -> Unit

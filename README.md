@@ -67,7 +67,7 @@ The `play` build type leaves out "All files access" and the update check, which 
 
 `tools/device-check.sh app.apk` installs an APK on an emulator, plays a video in each engine and fails on a crash or a slow start. CI runs it before publishing. Run it, too, after an update of libmpv: mpv can drop options without an error, and Aether then says so in the player's engine menu, and the check fails.
 
-Every push to `main` publishes a [release](https://github.com/Gray010/video-player/releases). Each `claude/` branch has its own `preview-…` pre-release, replaced with every push and removed with the branch.
+Every push to `main` publishes a [release](https://github.com/Gray010/video-player/releases). Each `claude/` branch has its own `preview-…` pre-release, replaced with every push and removed with the branch. The release notes are the bullets added to [CHANGELOG.md](CHANGELOG.md) since the last release, and the app shows them before it updates, so add a line there with every change people will notice.
 
 `tools/make-test-set.sh` generates short clips in many codecs, containers and subtitle formats with FFmpeg. Ready-made clips are in the [test set](https://github.com/Gray010/video-player/releases/tag/test-set).
 

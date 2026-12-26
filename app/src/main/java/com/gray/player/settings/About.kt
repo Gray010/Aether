@@ -7,6 +7,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -24,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gray.player.Aether
 import com.gray.player.App
 import com.gray.player.data.Backup
+import com.gray.player.data.Release
 import com.gray.player.data.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,15 +72,36 @@ internal fun Rows.aboutRows(app: App) {
 private fun UpdateRow(app: App) {
     val state by app.updater.state.collectAsStateWithLifecycle()
     val release = (state as? UpdateState.Available)?.release
+    var reading by remember { mutableStateOf(false) }
     val status = when (val s = state) {
         UpdateState.None -> "Checked once a day, at start"
         UpdateState.Checking -> "Checking…"
         UpdateState.UpToDate -> "This is the newest version"
-        is UpdateState.Available -> "${s.release.name} is out. Tap to download and install it"
+        is UpdateState.Available -> "${s.release.name} is out. Tap to " + if (s.release.notes.isEmpty()) "download and install it" else "see what's new and update"
         is UpdateState.Downloading -> "Downloading ${s.release.name}: ${(s.fraction * 100).toInt()}%"
         is UpdateState.Failed -> s.message
     }
-    Action("Aether ${app.updater.version}", status) { if (release != null) app.updater.install(release) else app.updater.check() }
+    Action("Aether ${app.updater.version}", status) {
+        when {
+            release == null -> app.updater.check()
+            release.notes.isEmpty() -> app.updater.install(release)
+            else -> reading = true
+        }
+    }
+    if (reading && release != null) WhatsNew(release, onDismiss = { reading = false }) { app.updater.install(release) }
+}
+
+/** What an update brings, read before deciding on it. */
+@Composable
+internal fun WhatsNew(release: Release, onDismiss: () -> Unit, onUpdate: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("What's new in ${release.name}") },
+        text = { Text(release.notes.joinToString("\n\n") { "• $it" }, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onUpdate() }) { Text("Update") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
+        containerColor = Aether.Card,
+    )
 }
 
 @Composable

@@ -1,0 +1,1 @@
+- A change that people notice in the app gets its line in `CHANGELOG.md`, in the same commit: under today's date at the top, in plain words. The next release and the app's update notice show it.

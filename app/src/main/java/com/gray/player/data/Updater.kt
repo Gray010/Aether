@@ -12,12 +12,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 
-/** A newer version on the project's releases page. */
-data class Release(val name: String, val url: String, val sha256: String?, val size: Long)
+/** A newer version on the project's releases page; [notes] says what is new in it and in the versions skipped before it. */
+data class Release(val name: String, val url: String, val sha256: String?, val size: Long, val notes: List<String> = emptyList())
 
 sealed interface UpdateState {
     data object None : UpdateState
@@ -49,7 +50,7 @@ class Updater(private val context: Context) {
         if (_state.value is UpdateState.Checking || _state.value is UpdateState.Downloading) return
         if (!quiet) _state.value = UpdateState.Checking
         scope.launch {
-            val found = runCatching { newer(http(LATEST) { it.text() }, info.longVersionCode, Build.SUPPORTED_ABIS.toList()) }
+            val found = runCatching { newer(http(RELEASES) { it.text() }, info.longVersionCode, Build.SUPPORTED_ABIS.toList()) }
             if (found.isSuccess) prefs.edit { putLong("checked", System.currentTimeMillis()) }
             _state.value = found.fold(
                 { if (it != null) UpdateState.Available(it) else if (quiet) UpdateState.None else UpdateState.UpToDate },
@@ -101,20 +102,28 @@ class Updater(private val context: Context) {
     )
 
     private companion object {
-        const val LATEST = "https://api.github.com/repos/Gray010/Aether/releases/latest"
+        // shortcut: one page, previews included; ask for more if anyone is ever that many releases behind
+        const val RELEASES = "https://api.github.com/repos/Gray010/Aether/releases?per_page=30"
     }
 }
 
-/** The release in GitHub's answer, if it is newer than [current] and has an APK for one of this phone's [abis]. */
+/** The newest release in GitHub's answer, if it is newer than [current] and has an APK for one of this phone's [abis]. */
 internal fun newer(json: String, current: Long, abis: List<String>): Release? {
-    val o = JSONObject(json)
-    val tag = o.getString("tag_name")
-    val number = tag.substringAfterLast('.').toLongOrNull() ?: return null
-    if (number <= current) return null
+    val newer = JSONArray(json).let { a -> (0 until a.length()).map(a::getJSONObject) }
+        .filter { !it.getBoolean("prerelease") && it.number > current }.sortedByDescending { it.number }
+    val o = newer.firstOrNull() ?: return null
+    val number = o.number
     val assets = o.getJSONArray("assets").let { a -> (0 until a.length()).map(a::getJSONObject) }
     // The plain name is the arm64 build, as it always was; the others say which processor they are for.
     val asset = abis.firstNotNullOfOrNull { abi ->
         assets.firstOrNull { it.getString("name") == if (abi == "arm64-v8a") "aether-$number.apk" else "aether-$number-$abi.apk" }
     } ?: return null
-    return Release(tag.removePrefix("v"), asset.getString("browser_download_url"), asset.optString("digest").removePrefix("sha256:").ifEmpty { null }, asset.getLong("size"))
+    val notes = newer.flatMap { it.optString("body").lines() }.filter { it.startsWith("- ") }.map { it.drop(2).trim() }
+    return Release(
+        o.getString("tag_name").removePrefix("v"), asset.getString("browser_download_url"),
+        asset.optString("digest").removePrefix("sha256:").ifEmpty { null }, asset.getLong("size"), notes,
+    )
 }
+
+/** The build number at the end of a release's tag, which is the app's version code; 0 for tags without one. */
+private val JSONObject.number: Long get() = getString("tag_name").substringAfterLast('.').toLongOrNull() ?: 0

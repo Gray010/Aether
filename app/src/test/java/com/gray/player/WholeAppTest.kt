@@ -30,7 +30,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
+import com.gray.player.data.Release
+import com.gray.player.data.UpdateState
+import com.gray.player.data.Updater
 import com.gray.player.player.GestureGuide
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -185,6 +189,28 @@ class WholeAppTest {
             compose.onNode(hasText("Got it")).assertIsDisplayed().performClick()
         }
         assertTrue(done)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun anUpdateSaysWhatIsNew() {
+        val app = RuntimeEnvironment.getApplication() as App
+        app.getSharedPreferences("updates", 0).edit().putLong("checked", System.currentTimeMillis()).commit() // no real check
+        @Suppress("UNCHECKED_CAST")
+        val state = Updater::class.java.getDeclaredField("_state").apply { isAccessible = true }.get(app.updater) as MutableStateFlow<UpdateState>
+        state.value = UpdateState.Available(Release("2.2.99", "", null, 1, List(30) { "Change $it, told in a line that is long enough to wrap" }))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("What's new")).fetchSemanticsNodes().isNotEmpty() }
+            shot("update-card")
+            compose.onNode(hasText("What's new")).performClick()
+            compose.onNode(hasText("Change 0,", substring = true)).assertIsDisplayed()
+            compose.onNode(hasText("Not now")).assertIsDisplayed().performClick()
+            tab("Settings")
+            compose.onAllNodes(hasText("About & backup")).onFirst().performClick()
+            compose.onNode(hasText("see what's new", substring = true)).performClick()
+            compose.onNode(hasText("What's new in 2.2.99")).assertIsDisplayed()
+            compose.onNode(hasText("Update")).assertIsDisplayed()
+        }
     }
 
     @Test
