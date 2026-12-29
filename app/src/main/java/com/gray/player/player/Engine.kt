@@ -102,6 +102,15 @@ const val SETTLE_DRAG_MS = 120L
 fun dragSlackMs(gapMs: Long, width: Int, height: Int): Long =
     if (isHeavy(width, height)) abs(gapMs) / 2 else 0
 
+/**
+ * The frames to show on the way to [ms] when a drag ends there before its picture is ready. It reaches no further back
+ * than the picture still has to go, so a short drag never replays seconds; empty when the picture is there.
+ */
+fun glideMs(ms: Long, shownMs: Long): LongRange {
+    val gap = abs(ms - shownMs)
+    return if (gap > 100) ms - gap until ms else LongRange.EMPTY
+}
+
 /** One playback backend. Created per file; [release] it before making another. */
 interface Engine {
     val kind: EngineKind

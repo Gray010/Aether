@@ -357,6 +357,7 @@ private fun Rows.playbackRows(actions: Actions) {
     int("Double-tap skip", Settings.skipSeconds, 5..60, step = 5) { "$it s" }
     float("Hold speed", Settings.holdSpeed, 1.25f..4f, 0.25f) { "${fmt(it)}×" }
     float("Hide controls after", Settings.controlsHideSeconds, 1.5f..10f, 0.5f) { "${fmt(it)} s" }
+    toggle("Glide after seeking", "When you let go, the picture rolls into place instead of freezing. Media3 only", Settings.glideAfterSeek)
     toggle("Rotate to fit the video", null, Settings.autoRotate)
     toggle("Mute in the Player tab", "Full screen always starts with sound", Settings.mutePlayerTab)
     toggle("Play in the background", "The sound goes on when you leave Aether or turn the screen off, with controls on the lock screen", Settings.backgroundPlay)

@@ -83,6 +83,13 @@ class AutoPickerTest {
     }
 
     @Test
+    fun `a drag let go early glides no further back than it has to go`() {
+        assertEquals("forwards: on from the picture shown", 4_000L until 10_000, glideMs(10_000, 4_000))
+        assertEquals("backwards: a run-up of the same length", 8_000L until 10_000, glideMs(10_000, 12_000))
+        assertTrue("the picture is there", glideMs(10_000, 9_960).isEmpty())
+    }
+
+    @Test
     fun `backward frames are decoded ahead of the finger`() {
         val seg = 1_000L
         assertEquals("nothing yet", 105_000L, nextReelEnd(5_000, 0, 0, seg, false))

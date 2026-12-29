@@ -10,6 +10,7 @@ Aether is an Android video player for the files on your phone, SMB shares and ne
 - On Auto, Aether starts with Media3. It moves to mpv at the same position if the file fails, and to a lighter decoder if frames keep dropping. It remembers what worked for each file and file type.
 - You can also pick the engine and the decoder yourself: Hardware, Hardware compatible or Software.
 - Dragging to seek shows the frames under your finger. For 4K files stored on the phone, a second decoder keeps the frames before your position in memory so slow backward drags stay smooth.
+- When you let go of a drag before its picture is ready, the video rolls quickly into the exact frame instead of freezing (Media3 only). Settings > Playback turns this off.
 - mpv can also remove colour banding and upscale with sharper filters.
 - The ⋮ menu picks the sound track, makes quiet files up to three times as loud, and shifts the sound or the subtitles in steps of 0.1 s when they are out of sync. Shifting needs mpv, so Aether switches to it.
 - Subtitles come from the video, from a file, or from [OpenSubtitles](https://www.opensubtitles.com) with your own free key. Their font, colour, size and height are up to you.

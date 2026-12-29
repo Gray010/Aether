@@ -27,11 +27,15 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,9 +83,12 @@ class Media3Engine(
         if (normalSpeed && meter.add(frames, SystemClock.elapsedRealtime())) _state.update { it.copy(stutter = true) }
     }
 
+    /** Frames on the way to where a drag ended, shown as they are decoded; see [glideMs]. Declared before the player, which reads it. */
+    @Volatile private var glide = LongRange.EMPTY
+
     // Declared before init: init builds the media item from it.
     private val external = mutableListOf<MediaItem.SubtitleConfiguration>()
-    private val player: ExoPlayer = ExoPlayer.Builder(context, renderers(context, decoder, avoid + AutoPicker.knownBadDecoders))
+    private val player: ExoPlayer = ExoPlayer.Builder(context, renderers(avoid + AutoPicker.knownBadDecoders))
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
             true,
@@ -100,7 +107,8 @@ class Media3Engine(
                     it.copy(
                         // Not isPlaying: that turns false during every seek and makes the controls flicker.
                         playing = !Util.shouldShowPlayButton(player),
-                        buffering = player.playbackState == Player.STATE_BUFFERING && !this@Media3Engine.player.isScrubbingModeEnabled,
+                        // A gliding picture needs no spinner over it; over the network it may still be stuck.
+                        buffering = player.playbackState == Player.STATE_BUFFERING && !this@Media3Engine.player.isScrubbingModeEnabled && (!local || glide.isEmpty()),
                         ended = player.playbackState == Player.STATE_ENDED,
                         durationMs = player.duration.takeIf { d -> d != C.TIME_UNSET } ?: it.durationMs,
                     )
@@ -174,6 +182,7 @@ class Media3Engine(
         if (released) return
         meter.reset(SystemClock.elapsedRealtime())
         handler.removeCallbacks(settleDrag)
+        glide = if (exact && player.isScrubbingModeEnabled && Settings.glideAfterSeek.value) glideMs(ms, shownMs) else LongRange.EMPTY
         // Dragging: seeks show their exact frame (or one near it in 4K), and scrubbing mode decodes on from the current one when it can.
         if (!exact) {
             player.setScrubbingModeEnabled(true)
@@ -260,22 +269,54 @@ class Media3Engine(
         player.prepare()
     }
 
+    private fun renderers(avoid: Set<String>) = object : DefaultRenderersFactory(context) {
+        // The same renderer the base class makes, only with the glide.
+        override fun buildVideoRenderers(
+            context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean,
+            eventHandler: Handler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
+        ) {
+            out += GlidingRenderer(
+                MediaCodecVideoRenderer.Builder(context)
+                    .setCodecAdapterFactory(codecAdapterFactory)
+                    .setMediaCodecSelector(mediaCodecSelector)
+                    .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+                    .setEnableDecoderFallback(enableDecoderFallback)
+                    .setEventHandler(eventHandler)
+                    .setEventListener(eventListener)
+                    .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY),
+            )
+        }
+    }
+        .setEnableDecoderFallback(true)
+        .setMediaCodecSelector { mime, secure, tunneling ->
+            val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling).filter { it.name !in avoid }
+            if (!MimeTypes.isVideo(mime)) return@setMediaCodecSelector all
+            when (decoder) {
+                Decoder.HARDWARE -> all.filter { it.hardwareAccelerated }
+                Decoder.SOFTWARE -> all.filter { it.softwareOnly }
+                // Hardware first, then the phone's software decoders if hardware fails.
+                Decoder.HARDWARE_COMPATIBLE -> all.sortedBy { !it.hardwareAccelerated }
+            }
+        }
+
+    /** An exact seek decodes every frame from the keyframe before it and skips them all; this shows the ones in [glide]. */
+    private inner class GlidingRenderer(builder: Builder) : MediaCodecVideoRenderer(builder) {
+        override fun skipOutputBuffer(codec: MediaCodecAdapter, index: Int, presentationTimeUs: Long) {
+            if (presentationTimeUs / 1000 !in glide) return super.skipOutputBuffer(codec, index, presentationTimeUs)
+            // Due now, so frames that come faster than the screen refreshes are dropped instead of queueing up.
+            codec.releaseOutputBuffer(index, System.nanoTime())
+        }
+
+        override fun renderOutputBufferV21(codec: MediaCodecAdapter, index: Int, presentationTimeUs: Long, releaseTimeNs: Long) {
+            // Arrived. Changing the sound track also decodes from a keyframe, and must not replay the glide.
+            if (presentationTimeUs / 1000 > glide.last) glide = LongRange.EMPTY
+            super.renderOutputBufferV21(codec, index, presentationTimeUs, releaseTimeNs)
+        }
+    }
+
     private companion object {
         /** Use a keyframe if one is within a second (instant); otherwise land exactly. */
         val NEAR = SeekParameters(1_000_000, 1_000_000)
-
-        fun renderers(context: Context, decoder: Decoder, avoid: Set<String>) = DefaultRenderersFactory(context)
-            .setEnableDecoderFallback(true)
-            .setMediaCodecSelector { mime, secure, tunneling ->
-                val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling).filter { it.name !in avoid }
-                if (!MimeTypes.isVideo(mime)) return@setMediaCodecSelector all
-                when (decoder) {
-                    Decoder.HARDWARE -> all.filter { it.hardwareAccelerated }
-                    Decoder.SOFTWARE -> all.filter { it.softwareOnly }
-                    // Hardware first, then the phone's software decoders if hardware fails.
-                    Decoder.HARDWARE_COMPATIBLE -> all.sortedBy { !it.hardwareAccelerated }
-                }
-            }
     }
 }
 

@@ -124,6 +124,8 @@ object Settings {
     val autoRotate = Setting("auto_rotate", true)
     val skipSeconds = Setting("skip_seconds", 10)
     val holdSpeed = Setting("hold_speed", 2f)
+    /** After a drag the picture rolls into its frame instead of standing still until that is decoded (Media3). */
+    val glideAfterSeek = Setting("glide_after_seek", true)
     val swipeSeekSeconds = Setting("swipe_seek_seconds", 90)
     val controlsHideSeconds = Setting("controls_hide_seconds", 3.5f)
     val gestureBrightness = Setting("gesture_brightness", true)
